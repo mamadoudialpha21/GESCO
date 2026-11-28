@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/modeles_donnees.dart';
 import '../../data/modeles_notation.dart';
 import '../../domain/arrondi.dart';
+import '../../domain/calendrier.dart';
 import '../../domain/dates.dart';
 import '../../domain/periodes.dart';
 import '../commun/choix.dart';
@@ -45,6 +46,7 @@ class DialogueEvaluation extends StatefulWidget {
     this.existante,
     this.matiereInitialeId,
     this.verrouillerMoisEtBareme = false,
+    this.calendrier,
   });
 
   final List<MatiereClasse> matieres;
@@ -52,6 +54,11 @@ class DialogueEvaluation extends StatefulWidget {
   final Evaluation? existante;
   final int? matiereInitialeId;
   final bool verrouillerMoisEtBareme;
+
+  /// Calendrier du cycle de la classe : seuls ses mois de saisie sont proposés
+  /// (au primaire, une évaluation de novembre ne compterait dans aucune
+  /// composition). Null : tous les mois de l'année.
+  final Calendrier? calendrier;
 
   @override
   State<DialogueEvaluation> createState() => _DialogueEvaluationState();
@@ -100,6 +107,17 @@ class _DialogueEvaluationState extends State<DialogueEvaluation> {
     _coefficient.dispose();
     _bareme.dispose();
     super.dispose();
+  }
+
+  /// Mois proposés : ceux du calendrier, plus le mois déjà choisi (une
+  /// évaluation existante peut se trouver dans un mois qui n'en fait plus partie).
+  List<(int, String)> get _optionsMois {
+    final c = widget.calendrier;
+    if (c == null) return [for (final m in moisScolaires) (m, libelleMois(m))];
+    return [
+      for (final m in moisScolaires)
+        if (c.moisDeSaisie.contains(m) || m == _mois || m == _e?.mois) (m, c.libelleDuMois(m)),
+    ];
   }
 
   MatiereClasse _matiere(int id) => widget.matieres.firstWhere((m) => m.id == id);
@@ -196,7 +214,7 @@ class _DialogueEvaluationState extends State<DialogueEvaluation> {
                       cleChamp: const Key('choix_mois'),
                       libelle: 'Mois',
                       valeur: _mois,
-                      options: [for (final m in moisScolaires) (m, libelleMois(m))],
+                      options: _optionsMois,
                       onChanged: fige ? null : (m) => setState(() => _mois = m ?? _mois),
                       aide: fige ? 'Des notes existent déjà.' : null,
                     ),

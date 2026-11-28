@@ -7,6 +7,7 @@ import '../../data/modeles_donnees.dart';
 import '../../data/modeles_notation.dart';
 import '../../domain/arrondi.dart';
 import '../../domain/bareme.dart';
+import '../../domain/calendrier.dart';
 import '../../domain/dates.dart';
 import '../../domain/modeles.dart';
 import '../../domain/periodes.dart';
@@ -30,6 +31,7 @@ class _DonneesEvaluations {
     this.evaluations = const [],
     this.moisVerrouilles = const {},
     this.config = ConfigResultats.defaut,
+    this.calendrier = Calendrier.defaut,
   });
 
   final List<ClasseResume> classes;
@@ -38,6 +40,10 @@ class _DonneesEvaluations {
   final List<EvaluationResume> evaluations;
   final Set<int> moisVerrouilles;
   final ConfigResultats config;
+
+  /// Calendrier du cycle de la classe : ses mois de saisie sont ceux que
+  /// l'on peut choisir pour une évaluation.
+  final Calendrier calendrier;
 }
 
 /// Évaluations d'une classe : interrogations, devoirs, compositions, examens.
@@ -91,6 +97,7 @@ class _VueEvaluationsState extends State<VueEvaluations> {
       evaluations: await _depot.lister(classeId: id, matiereId: matiereId, mois: _mois),
       moisVerrouilles: await services.notes.moisVerrouilles(id),
       config: await services.configs.lire(anneeId),
+      calendrier: await services.calendriers.lire(anneeId, cycle: choisie.classe.cycle),
     );
   }
 
@@ -167,10 +174,10 @@ class _VueEvaluationsState extends State<VueEvaluations> {
                 child: ChoixListe<int?>(
                   cleChamp: const Key('filtre_mois'),
                   libelle: 'Mois',
-                  valeur: _mois,
+                  valeur: d.calendrier.moisDeSaisie.contains(_mois) ? _mois : null,
                   options: [
                     (null, 'Tous les mois'),
-                    for (final m in moisScolaires) (m, libelleMois(m)),
+                    for (final m in d.calendrier.moisDeSaisie) (m, d.calendrier.libelleDuMois(m)),
                   ],
                   onChanged: (m) => setState(() => _mois = m),
                 ),
@@ -261,7 +268,9 @@ class _VueEvaluationsState extends State<VueEvaluations> {
       builder: (ctx) => DialogueEvaluation(
         matieres: d.matieres,
         matiereInitialeId: _matiereId,
-        moisInitial: _mois ?? Periode.moisDe((widget.maintenant ?? DateTime.now)()).numero,
+        moisInitial: _mois ??
+            moisParDefaut(d.calendrier, (widget.maintenant ?? DateTime.now)()).numero,
+        calendrier: d.calendrier,
       ),
     );
     if (fiche == null || !mounted) return;
@@ -293,6 +302,7 @@ class _VueEvaluationsState extends State<VueEvaluations> {
         moisInitial: e.mois,
         existante: e,
         verrouillerMoisEtBareme: r.nbNotes > 0,
+        calendrier: d.calendrier,
       ),
     );
     if (fiche == null || !mounted) return;
