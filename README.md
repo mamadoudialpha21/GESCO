@@ -7,58 +7,42 @@ Priorité actuelle : version **Windows** complète avec installateur `.exe`.
 
 ## Où en est le projet
 
-| Étape | Contenu | État |
+Version **0.5.0** (Windows). Les lignes « testé » veulent dire : testé
+automatiquement sur GitHub (Windows, Flutter stable) ; **rien n'a encore été
+essayé à la main sur un vrai PC** (voir plus bas).
+
+| Domaine | Contenu | État |
 |---|---|---|
-| 1 | Socle : projet, schéma SQLite, migrations, contrôle d'intégrité | Testé automatiquement (tests réussis sur GitHub) |
-| 2 | Moteur de calcul : moyennes, rangs, mentions, décisions, statistiques | Testé automatiquement (tests réussis sur GitHub) |
-| 3 | Paramètres : établissement et logo, années, classes, matières, coefficients, seuils | Testé automatiquement (317 tests réussis) ; **interface non vérifiée à la main** |
-| 4 | Inscriptions et fiches élèves : ajout, modification, fiche, suppression, recherche, réinscription, photo | Testé automatiquement (317 tests réussis) ; **interface non vérifiée à la main** |
-| 5 | Saisie des notes par classe et par mois (enregistrement automatique, absent / dispensé, case vide ≠ 0), moyennes, rangs, mentions et décisions en lecture par trimestre et par année | Testé automatiquement (317 tests réussis) ; aspect relu sur des captures rendues par GitHub ; **usage réel au clavier et à la souris non vérifié** |
-| 6 | Classements, exports PDF / Excel, impression | À faire |
-| 7 | Bulletins trimestriels et annuel (PDF A4) | À faire |
-| 8 | Notes finales | À faire |
-| 9 | Connexion, rôles, sauvegarde et restauration | À faire |
-| 10 | Finitions, documentation, installateur final | À faire |
-| 11 | Android, macOS, iOS | À faire |
+| Socle | Base SQLite locale, migrations (version 5), contrôle d'intégrité, copie de précaution avant chaque mise à jour | Testé |
+| Cycles et calcul | 4 cycles (maternelle, primaire, collège, lycée avec options SM / SE / SS) ; méthode de calcul par cycle (3 compositions ; mois + compositions + semestres) ; moyennes, rangs avec ex æquo, mentions, décisions, statistiques ; règles dans `docs/REGLES_DE_CALCUL.md` | Testé ; **règles non comparées aux textes officiels** |
+| Programmes | Matières et coefficients par cycle (et par option au lycée), ajoutés automatiquement à toutes les classes concernées ; ajout de classe depuis l'écran | Testé |
+| Paramètres | Établissement et logo, années, classes, matières, enseignants, notation, périodes, résultats, cycles et programmes | Testé |
+| Inscriptions | Fiches élèves, réinscription, photo, recherche, import d'élèves depuis Excel | Testé ; **fiche élève complète imprimable : à faire** |
+| Notes | Saisie par classe et par mois, évaluations, absent / dispensé, case vide ≠ 0, import des notes depuis Excel | Testé |
+| Résultats et impressions | Classement par mois, période et année ; bulletins PDF (8 styles) d'un élève ou de toute la classe ; résultats annuels ; appréciations automatiques ; fiche de notes et liste de classe imprimables | Testé (génération des PDF) ; **impression sur papier non vérifiée** |
+| Excel | 10 exports Excel, listes de notes vierges pour les enseignants, échange avec une autre base de données (Excel + JSON, `docs/ECHANGE_BASE_DE_DONNEES.md`) | Testé ; **ouverture dans Microsoft Excel non vérifiée** |
+| Sécurité | Connexion, rôles et permissions, journaux, sauvegarde et restauration | Testé ; **sauvegarde/restauration non essayées sur un vrai Windows** |
+| Gestion des enseignants | Emplois du temps, listes d'élèves par classe et matière, suivi de la saisie par enseignant | À faire |
+| Éditeur de formules, serveur local (Wi-Fi) et application Android « GESCO PROF » | Voir le cahier des charges | À faire |
 
 ## Ce que « vérifié » veut dire ici
 
-**Résultat réel du dernier passage sur GitHub** (Windows, Flutter stable 3.50) :
+**Résultat réel du dernier passage complet sur GitHub** (Windows, Flutter stable) :
 
 | Contrôle | Résultat |
 |---|---|
-| Analyse statique du code | 0 erreur, 0 avertissement (quelques remarques d'information, sans effet) |
-| Tests automatiques (moteur de calcul, base de données, dépôts, formulaires d'inscription, saisie des notes) | **317 sur 317 réussis** |
+| Analyse statique du code | 0 erreur, 0 avertissement |
+| Tests automatiques (moteur de calcul, base de données, migrations, dépôts, interface, PDF, Excel) | **plus de 1 580 réussis, 0 échec** |
 | Compilation Windows (`flutter build windows --release`) | Réussie |
-| Démarrage de `gesco.exe` sur Windows | L'application s'ouvre, la fenêtre répond, la base est créée au bon endroit avec les 9 tables, le trigger de verrouillage de classe et un contrôle d'intégrité correct |
-| Installateur `GESCO-Setup-0.4.0.exe` (Inno Setup) | Produit par le même passage |
-| Captures d'écran des écrans (rendues par un test, branche `captures`) | 16 captures produites, 0 échec ; relues pour contrôler l'aspect (menu, tableau de bord, élèves, notes, petit écran) |
+| Démarrage de `gesco.exe` sur Windows | L'application s'ouvre, la base est créée au bon endroit et le contrôle d'intégrité est correct |
+| Installateur `GESCO-Setup-0.5.0.exe` (Inno Setup) | Produit par le même passage |
+| Captures d'écran des écrans (branche `captures`) | Produites par un test |
 
-**Ce qui n'est pas encore vérifié** : l'installation elle-même, l'aspect et le
-comportement de l'interface au clavier et à la souris, l'impression, les
-sauvegardes. Rien de cela n'est considéré comme fonctionnel tant que la liste de
+**Ce qui n'est pas vérifié** : l'installation elle-même, l'aspect et le
+comportement de l'interface au clavier et à la souris, l'impression sur papier,
+l'ouverture des fichiers dans Microsoft Excel, la sauvegarde et la restauration
+sur un vrai PC. Rien de cela n'est considéré comme fonctionnel tant que la liste de
 `docs/VERIFICATION_MANUELLE.md` n'a pas été parcourue sur un vrai PC.
-
-Avant ce premier passage, le code avait été contrôlé sans Flutter (le poste de
-développement initial ne pouvait pas l'installer) ; ces contrôles restent utiles
-et sont conservés ci-dessous.
-
-Ce qui a pu être contrôlé sans Flutter, avec de vrais outils :
-
-| Contrôle | Portée | Limite |
-|---|---|---|
-| Analyseur de grammaire Dart (tree-sitter) | Syntaxe de tous les fichiers `.dart` | Ne vérifie pas les types |
-| SQLite réel sur le schéma | 58 scénarios (bornes, doublons, clés étrangères, suppressions refusées), lancés à l'étape 1 ; le trigger ajouté à l'étape 4 est couvert par les contrôles « inscriptions » ci-dessous | Teste le SQL, pas le code Dart |
-| Requêtes SQL extraites du code Dart | 92 requêtes et noms de colonnes des dépôts valides contre le schéma | Contrôle statique |
-| Comportements SQLite utilisés par les dépôts | 15 (activation d'année, `REPLACE`, cascades, copie d'année, tri) | Idem |
-| Comportements SQLite des inscriptions | 29 (listes, élèves à réinscrire, doublons, clé étrangère composite, suppression avec et sans notes, trigger de verrouillage de classe, tri accents/casse) | Idem |
-| Contrôle croisé interface ↔ dépôts | Méthodes, paramètres nommés requis/inconnus, imports inutilisés ou manquants (54 fichiers) | Heuristique : n'est pas le compilateur ; 7 faux positifs connus (listes locales nommées `classes`/`matieres`) |
-| Valeurs attendues des tests du moteur | Recalculées avec un programme indépendant | Ne remplace pas l'exécution |
-
-Ces contrôles ont permis de corriger des défauts avant le premier passage
-(syntaxe Dart trop récente, comparaison de noms accentués). Le premier passage
-sur GitHub a ensuite relevé un seul défaut, dans un test (pas dans
-l'application), corrigé depuis.
 
 ## Vérifier et compiler
 
@@ -71,7 +55,7 @@ l'application), corrigé depuis.
 3. Le premier job (`Analyse et tests`) lance les tests. L'analyse statique y est
    informative : un avertissement de style n'arrête rien, c'est l'échec d'un
    test ou de la compilation qui est bloquant. Le second job (`Compilation et
-   installateur .exe`) compile l'application et produit `GESCO-Setup-0.4.0.exe`,
+   installateur .exe`) compile l'application et produit `GESCO-Setup-0.5.0.exe`,
    téléchargeable en bas de la page de l'exécution (*Artifacts*).
 4. Si une étape devient rouge, copiez-moi son message d'erreur : je corrige.
 
@@ -102,31 +86,35 @@ Après compilation, lancez `gesco.exe` et suivez `docs/VERIFICATION_MANUELLE.md`
 
 Sous Windows : `%APPDATA%\gn.gesco\gesco\gesco.db`. Ce dossier est conservé
 lors des mises à jour et de la désinstallation. Le chemin exact est rappelé sur
-le Tableau de bord. La sauvegarde et la restauration intégrées seront ajoutées
-à l'étape 9 ; en attendant, copier ce fichier (application fermée) est une
-sauvegarde complète.
+le Tableau de bord. La sauvegarde et la restauration sont intégrées (menu
+Sécurité > Sauvegardes) ; copier ce fichier (application fermée) reste une
+sauvegarde complète. Avant toute mise à jour de la base, une copie est faite
+dans le dossier `sauvegardes`.
 
 ## Structure
 
 ```
-lib/domain/   Moteur de calcul (Dart pur) : arrondi, périodes, modèles,
-              configuration des seuils, moteur de résultats, statistiques,
-              dates, recherche sans accents, matricules, lecture d'une note saisie
-lib/data/     Schéma SQLite, ouverture de la base, migrations, images,
-              validation des fiches, dépôts (établissement, années, classes,
-              matières, seuils, élèves et inscriptions, notes)
-lib/app/      État partagé de l'application, accès aux dépôts
-lib/ui/       Écrans : coquille de navigation, tableau de bord, paramètres,
-              inscriptions (liste, formulaire, fiche, réinscription),
-              notes (choix de la classe et de la période, grille de saisie)
-test/         Tests du moteur, de la base, des dépôts, des composants, des
-              formulaires d'inscription et de la grille de notes
-tool/         Captures d'écran automatiques (relecture de l'interface)
-docs/         Règles de calcul (à valider), règles des inscriptions, règles de
-              la saisie des notes, liste de vérification manuelle
-installer/    Script Inno Setup de l'installateur Windows
-scripts/      Script de construction pour votre PC
-.github/      Workflow de vérification et de compilation automatiques
+lib/domain/         Moteur de calcul (Dart pur) : arrondi, cycles et niveaux,
+                    calendriers et méthodes par cycle, moteur de résultats,
+                    statistiques, permissions
+lib/data/           Schéma SQLite, migrations, dépôts (établissement, années,
+                    classes, matières, programmes, élèves, notes, évaluations...)
+lib/app/            État partagé, services, calcul d'une classe, bulletins
+lib/documents/      PDF : bulletins (8 styles), classements, listes, fiches de notes
+lib/import_export/  Exports Excel, échange avec une autre base, imports
+lib/tableur/        Lecture et écriture des classeurs .xlsx
+lib/sauvegarde/     Sauvegarde et restauration de la base
+lib/ui/             Écrans : tableau de bord, inscriptions, notes, évaluations,
+                    résultats, Excel, paramètres, sécurité
+test/               Tests du moteur, de la base, des migrations, de l'interface,
+                    des PDF et des fichiers Excel
+tool/               Captures d'écran automatiques (relecture de l'interface)
+docs/               Règles de calcul, règles des inscriptions et des notes,
+                    format de sauvegarde, échange avec une autre base,
+                    liste de vérification manuelle
+installer/          Script Inno Setup de l'installateur Windows
+scripts/            Script de construction pour votre PC
+.github/            Workflow de vérification et de compilation automatiques
 ```
 
 Les dossiers `windows/`, `android/`... sont générés par `flutter create` (le

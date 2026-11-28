@@ -47,7 +47,7 @@ UTF-8, pas de mot de passe). Elle contient trois fichiers :
   "format": "GESCO-SAUVEGARDE",
   "version_format": 1,
   "version_schema": 4,
-  "version_application": "0.4.0",
+  "version_application": "0.5.0",
   "cree_le": "2026-11-25T19:00:00",
   "type": "automatique",
   "utilisateur": "Système",

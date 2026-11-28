@@ -39,23 +39,30 @@ class DonneesExcel {
     final s = etat.services;
     final classes = await s.classes.lister(anneeId);
     final calendriers = await s.calendriers.lireTous(anneeId);
-    final periodes = <String, String>{};
-    final sequences = <String, String>{};
+    // Une même clé peut avoir un sens différent selon le cycle (t1 = composition 1
+    // au primaire, semestre 1 au collège) : le libellé les nomme tous.
+    final periodes = <String, List<String>>{};
+    final sequences = <String, List<String>>{};
+    void noter(Map<String, List<String>> liste, PeriodeScolaire p) {
+      final libelles = liste.putIfAbsent(p.cle, () => []);
+      if (!libelles.contains(p.libelle)) libelles.add(p.libelle);
+    }
+
     for (final c in classes) {
       final cal = calendriers.pour(c.classe.cycle);
       for (final p in cal.periodes) {
-        periodes.putIfAbsent(p.cle, () => p.libelle);
+        noter(periodes, p);
       }
       for (final q in cal.sequences) {
-        sequences.putIfAbsent(q.cle, () => q.libelle);
+        noter(sequences, q);
       }
     }
     if (periodes.isEmpty) {
       for (final p in calendriers.general.periodes) {
-        periodes[p.cle] = p.libelle;
+        noter(periodes, p);
       }
     }
-    final listePeriodes = [for (final e in periodes.entries) (e.key, e.value)];
+    final listePeriodes = [for (final e in periodes.entries) (e.key, e.value.join(' / '))];
     final enseignants = await s.enseignants.lister(anneeId: anneeId);
     return DonneesExcel(
       periodesClasse: {
@@ -71,7 +78,7 @@ class DonneesExcel {
       etendues: [
         ...listePeriodes,
         (cleAnnee, 'Année entière'),
-        for (final e in sequences.entries) (e.key, e.value),
+        for (final e in sequences.entries) (e.key, e.value.join(' / ')),
         for (final m in moisScolaires) ('m$m', libelleMois(m)),
       ],
     );

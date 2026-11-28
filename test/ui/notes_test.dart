@@ -174,6 +174,15 @@ void main() {
       expect(find.text('0,00'), findsNothing);
     });
 
+    testWidgets('en moyenne simple, les coefficients ne sont pas affichés comme s\'ils comptaient',
+        (tester) async {
+      await afficher(tester, calendrier: Calendrier.defaut.copyWith(ponderee: false));
+
+      expect(find.text('coef 4'), findsNothing);
+      expect(find.text('coef 3'), findsNothing);
+      expect(find.text('sans coef.'), findsNWidgets(2));
+    });
+
     testWidgets('les colonnes remplissent la largeur quand le tableau est étroit',
         (tester) async {
       await afficher(tester);

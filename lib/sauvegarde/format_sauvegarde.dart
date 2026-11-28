@@ -8,7 +8,7 @@ import 'zip_simple.dart';
 
 /// Version de GESCO qui écrit les sauvegardes. À garder égale à celle de
 /// `pubspec.yaml` (elle sert seulement à informer l'utilisateur).
-const String versionApplicationGesco = '0.4.0';
+const String versionApplicationGesco = '0.5.0';
 
 /// Nom du fichier de base de données dans l'archive.
 const String nomBaseDansArchive = 'gesco.db';

@@ -475,6 +475,12 @@ class _GrilleNotesState extends State<GrilleNotes> {
 
   // ----------------------------------------------------------- Affichage
 
+  /// Coefficient affiché sous le nom de la matière ; en moyenne simple les
+  /// coefficients sont ignorés, on ne les affiche pas comme s'ils comptaient.
+  String _libelleCoef(MatiereClasse m) => widget.calendrier.ponderee
+      ? 'coef ${formaterCoefficient(m.coefficient)}'
+      : 'sans coef.';
+
   List<_Colonne> _colonnes(MoteurResultats moteur) {
     final p = widget.periode;
     final colonnes = <_Colonne>[];
@@ -484,7 +490,7 @@ class _GrilleNotesState extends State<GrilleNotes> {
           colonnes.add(_Colonne(
             titre: m.nom,
             largeur: largeurColonneMatiere(m.nom),
-            sousTitre: 'coef ${formaterCoefficient(m.coefficient)}'
+            sousTitre: '${_libelleCoef(m)}'
                 '${m.bareme == baremeParDefaut ? '' : ' · /${m.bareme}'}',
             matiereId: m.id,
             valeur: (d, r) => d.saisie(m.id, p.numero)?.centiemes,
@@ -496,7 +502,7 @@ class _GrilleNotesState extends State<GrilleNotes> {
           colonnes.add(_Colonne(
             titre: m.nom,
             largeur: largeurColonneMatiere(m.nom),
-            sousTitre: 'coef ${formaterCoefficient(m.coefficient)}',
+            sousTitre: _libelleCoef(m),
             valeur: (d, r) => moteur.noteMatiere(d, m.id, portee),
           ));
         }

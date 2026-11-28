@@ -148,12 +148,6 @@ void main() {
   String texte(WidgetTester tester, String cle) =>
       tester.widget<Text>(find.byKey(Key(cle))).data!;
 
-  Future<void> produire(WidgetTester tester, String cleBouton) async {
-    await tester.tap(find.byKey(Key(cleBouton)));
-    await tester.pump();
-    await attendre(tester, find.byKey(const Key('dernier_chemin')));
-  }
-
   String cheminAffiche(WidgetTester tester) {
     final selectable = tester.widget<SelectableText>(find.byKey(const Key('dernier_chemin')));
     return selectable.data!;
@@ -170,6 +164,30 @@ void main() {
     expect(ouverts, [chemin]);
     // Aucun fichier temporaire ne reste dans le dossier.
     expect(dossier.listSync().every((e) => !e.path.endsWith('.tmp')), isTrue);
+  }
+
+  /// Produit un document et attend qu'il soit enregistré : le rappel du dernier
+  /// document existe déjà après la première édition, on attend donc que son
+  /// chemin change.
+  Future<void> produireEtAttendre(
+    WidgetTester tester,
+    String cleBouton,
+    String description,
+  ) async {
+    ouverts.clear();
+    final avant =
+        find.byKey(const Key('dernier_chemin')).evaluate().isEmpty ? null : cheminAffiche(tester);
+    await tester.tap(find.byKey(Key(cleBouton)));
+    await tester.pump();
+    for (var i = 0; i < 80; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 100));
+      if (find.byKey(const Key('dernier_chemin')).evaluate().isNotEmpty &&
+          cheminAffiche(tester) != avant) {
+        break;
+      }
+    }
+    expect(texte(tester, 'dernier_description'), description);
   }
 
   Future<void> classe(WidgetTester tester, String nom) async {
@@ -191,18 +209,17 @@ void main() {
     await periode(tester, 'Semestre 1');
     expect(texte(tester, 'bulletin_type'), 'Bulletin de période · Semestre 1');
 
-    await produire(tester, 'generer_bulletins');
-    expect(texte(tester, 'dernier_description'), '3 bulletins de la classe 7e A · 3 pages');
+    await produireEtAttendre(
+        tester, 'generer_bulletins', '3 bulletins de la classe 7e A · 3 pages');
     verifierPdfEnregistre(tester, commencePar: 'Bulletins_7e_A_');
 
-    ouverts.clear();
     await choisir(tester, 'choix_eleve_bulletin', 'DIALLO Aminata');
-    await produire(tester, 'generer_bulletins');
-    expect(texte(tester, 'dernier_description'), 'Bulletin de DIALLO Aminata · 1 page');
+    await produireEtAttendre(
+        tester, 'generer_bulletins', 'Bulletin de DIALLO Aminata · 1 page');
+    verifierPdfEnregistre(tester, commencePar: 'Bulletin_DIALLO_Aminata_');
 
-    ouverts.clear();
-    await produire(tester, 'generer_classement');
-    expect(texte(tester, 'dernier_description'), 'Classement de la classe 7e A · 1 page');
+    await produireEtAttendre(
+        tester, 'generer_classement', 'Classement de la classe 7e A · 1 page');
     verifierPdfEnregistre(tester, commencePar: 'Classement_7e_A_');
     await fin(tester);
   });
@@ -212,16 +229,14 @@ void main() {
     await ouvrirOnglet(tester);
     await classe(tester, '7e A');
     for (final mois in ['Novembre', 'Janvier (Compo 1)']) {
-      ouverts.clear();
       await periode(tester, mois);
       expect(texte(tester, 'bulletin_type'), startsWith('Bulletin mensuel'), reason: mois);
-      await produire(tester, 'generer_classement');
-      expect(texte(tester, 'dernier_description'), 'Classement de la classe 7e A · 1 page',
-          reason: mois);
+      await produireEtAttendre(
+          tester, 'generer_classement', 'Classement de la classe 7e A · 1 page');
       verifierPdfEnregistre(tester, commencePar: 'Classement_7e_A_');
-      await produire(tester, 'generer_bulletins');
-      expect(texte(tester, 'dernier_description'), '3 bulletins de la classe 7e A · 3 pages',
-          reason: mois);
+      await produireEtAttendre(
+          tester, 'generer_bulletins', '3 bulletins de la classe 7e A · 3 pages');
+      verifierPdfEnregistre(tester, commencePar: 'Bulletins_7e_A_');
     }
     await fin(tester);
   });
@@ -234,12 +249,11 @@ void main() {
     await periode(tester, 'Année entière');
     expect(texte(tester, 'bulletin_type'), startsWith('Bulletin annuel'));
 
-    await produire(tester, 'generer_bulletins');
-    expect(texte(tester, 'dernier_description'), '3 bulletins de la classe 7e A · 3 pages');
-    ouverts.clear();
-    await produire(tester, 'generer_resultats_annuels');
-    expect(texte(tester, 'dernier_description'),
-        'Résultats annuels de la classe 7e A · 1 page');
+    await produireEtAttendre(
+        tester, 'generer_bulletins', '3 bulletins de la classe 7e A · 3 pages');
+    verifierPdfEnregistre(tester, commencePar: 'Bulletins_7e_A_');
+    await produireEtAttendre(
+        tester, 'generer_resultats_annuels', 'Résultats annuels de la classe 7e A · 1 page');
     verifierPdfEnregistre(tester, commencePar: 'Resultats_annuels_7e_A_');
     await fin(tester);
   });
@@ -251,19 +265,19 @@ void main() {
     // CE1 B est la première classe de la liste (niveau le plus bas).
     await periode(tester, 'Compo 1 (décembre)');
     expect(texte(tester, 'bulletin_type'), 'Bulletin de période · Compo 1 (décembre)');
-    await produire(tester, 'generer_bulletins');
-    expect(texte(tester, 'dernier_description'), '2 bulletins de la classe CE1 B · 2 pages');
+    await produireEtAttendre(
+        tester, 'generer_bulletins', '2 bulletins de la classe CE1 B · 2 pages');
+    verifierPdfEnregistre(tester, commencePar: 'Bulletins_CE1_B_');
 
-    ouverts.clear();
-    await produire(tester, 'generer_classement');
-    expect(texte(tester, 'dernier_description'), 'Classement de la classe CE1 B · 1 page');
+    await produireEtAttendre(
+        tester, 'generer_classement', 'Classement de la classe CE1 B · 1 page');
     verifierPdfEnregistre(tester, commencePar: 'Classement_CE1_B_');
 
     await periode(tester, 'Année entière');
     expect(texte(tester, 'bulletin_type'), startsWith('Bulletin annuel'));
-    ouverts.clear();
-    await produire(tester, 'generer_bulletins');
-    expect(texte(tester, 'dernier_description'), '2 bulletins de la classe CE1 B · 2 pages');
+    await produireEtAttendre(
+        tester, 'generer_bulletins', '2 bulletins de la classe CE1 B · 2 pages');
+    verifierPdfEnregistre(tester, commencePar: 'Bulletins_CE1_B_');
     await fin(tester);
   });
 }

@@ -1,4 +1,4 @@
-# Vérification manuelle — étapes 3 (Paramètres) et 4 (Inscriptions)
+# Vérification manuelle de GESCO
 
 À faire une fois l'application lancée sur Windows (`flutter run -d windows`, ou
 l'installateur produit par GitHub / le script PowerShell).
@@ -153,6 +153,32 @@ moins une classe avec 3 élèves et 2 matières (coefficients différents).
 | I20 | Classe sans matière / sans élève : menu Notes | Message explicatif et bouton vers Paramètres / Inscriptions |
 | I21 | Tableau de bord | Tuile « Notes saisies » exacte ; étape « Saisir les notes » cochée ; bouton « Saisir les notes » dans le bandeau |
 | I22 | Fenêtre étroite (moins de 760 px) | Le tableau défile horizontalement (glisser avec la souris ou le doigt, ou Maj + molette) ; la colonne des noms reste visible |
+
+## J. Cycles, programmes et calcul par cycle (version 0.5.0)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| J1 | Paramètres → **Cycles et programmes** | Quatre cycles proposés (Maternelle, Primaire, Collège, Lycée) ; au lycée, trois options SM, SE, SS |
+| J2 | Choisir **Primaire**, **Ajouter une matière** (nom, coefficient) | La matière apparaît dans la liste ; le message dit combien de classes l'ont reçue ; ouvrir une classe primaire de Paramètres → Classes et matières : la matière y est |
+| J3 | **Ajouter une classe** depuis ce même écran | La classe est créée avec toutes les matières du cycle |
+| J4 | Lycée → option **SM** : ajouter une matière | Seules les classes SM la reçoivent, pas les classes SE ni SS |
+| J5 | Modifier le coefficient d'une matière du programme | Il change dans toutes les classes du cycle ; une matière qui a déjà des notes n'est jamais retirée d'une classe |
+| J6 | Paramètres → **Périodes** : cycle Primaire | Méthode « 3 compositions » (décembre, mars, juin) ; cycle Collège : « mois + compositions + semestres » ; l'option « moyenne simple » ignore les coefficients |
+| J7 | Notes : classe primaire | Seuls décembre, mars et juin sont proposés (Compo 1, 2, 3) |
+| J8 | Notes : classe de collège, saisir octobre, novembre, décembre, janvier pour deux élèves | Résultats → **Semestre 1** : moyenne = (2 × janvier + moyenne d'octobre, novembre, décembre) ÷ 3 ; refaire le calcul à la main sur un élève |
+| J9 | Résultats → **Année entière** | Moyenne annuelle = (semestre 1 + semestre 2) ÷ 2 |
+| J10 | Résultats → Bulletins : mois, semestre, année ; « Toute la classe » puis un seul élève | PDF créés ; le bulletin de semestre montre les moyennes de chaque mois et du semestre ; le titre du bulletin d'une composition est « Bulletin de la composition… » |
+| J11 | Résultats → **Classement** (PDF) pour un mois, un semestre et l'année | Classement par ordre de mérite, ex æquo avec le même rang |
+| J12 | Imprimer un bulletin sur papier | Une page A4 par élève, rien de coupé |
+
+## K. Échange avec une autre base de données
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| K1 | Fichiers Excel → Exporter → carte **Échange avec une autre base de données** → Créer | Un classeur `Echange_base_de_donnees_…xlsx` et un `.json` sont créés dans Documents\GESCO |
+| K2 | Ouvrir le classeur dans Excel | Première feuille LISEZ-MOI ; une feuille par table (etablissement, classes, matieres, eleves, notes, moyennes, moyennes_matieres, methodes_calcul, periodes) |
+| K3 | Comparer la feuille `moyennes` avec l'écran Résultats pour un élève | Mêmes moyennes, mêmes rangs |
+| K4 | Décocher JSON et le détail par matière | Un seul fichier ; la feuille `moyennes_matieres` ne contient que les titres |
 
 ## Si quelque chose ne va pas
 
