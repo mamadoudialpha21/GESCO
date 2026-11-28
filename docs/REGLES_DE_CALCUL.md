@@ -78,3 +78,75 @@ Les règles marquées ⚠ sont des choix par défaut proposés, à valider.
     moyenne de la classe, meilleure et plus faible moyenne, taux de réussite
     et répartition par mention sont calculés sur les **évalués**.
 24. Taux de réussite = admis ÷ évalués, en pourcentage à 2 décimales.
+
+## Méthodes de calcul par cycle (modèle GESCO)
+
+Depuis la version 5 de la base, la méthode de calcul dépend du **cycle** de la
+classe : maternelle, primaire, collège, lycée (le lycée a trois options : SM,
+SE, SS, qui ont chacune leurs matières mais la même méthode). Chaque cycle a son
+calendrier, réglable dans Paramètres > Périodes. Les règles 1 à 24 ci-dessus
+restent valables (centièmes, arrondi, absents exclus, rangs, mentions).
+
+⚠ **Ces méthodes décrivent la demande de l'établissement. Elles n'ont pas été
+comparées aux textes officiels du ministère : c'est pourquoi elles sont
+appelées « modèle GESCO ».** Si votre inspection applique une autre règle, la
+méthode « Ancienne méthode » (moyenne des mois) reste disponible par cycle.
+
+### Maternelle et primaire : trois compositions
+
+25. Trois compositions par an : **décembre = composition 1, mars = composition 2,
+    juin = composition 3**. Seules ces trois saisies de notes existent.
+26. Moyenne d'une composition = somme des notes de la composition ÷ nombre de
+    matières (règle 8 : Σ(note × coef) ÷ Σ(coef), identique quand tous les
+    coefficients valent 1).
+27. **Note finale = somme des moyennes des compositions ÷ nombre de
+    compositions** (moyennes arrondies à 2 décimales, règle 11). Une composition
+    sans note est ignorée et le résultat est marqué incomplet.
+28. Le classement se fait par composition et pour l'année (note finale).
+
+### Collège et lycée : notes mensuelles et semestres
+
+29. Chaque élève doit avoir une note dans chaque matière **pour chaque mois, d'octobre
+    à juin**. Moyenne d'un mois = somme des notes ÷ nombre de matières
+    (règle 8 si les coefficients diffèrent).
+30. **Janvier = composition 1, juin = composition 2** : leur moyenne mensuelle est
+    la moyenne de la composition.
+31. **Semestre 1** = (2 × composition 1 + moyenne des mois d'octobre, novembre et
+    décembre) ÷ 3. **Semestre 2** = (2 × composition 2 + moyenne des mois de
+    février, mars, avril et mai) ÷ 3.
+32. **Année = (semestre 1 + semestre 2) ÷ 2.**
+33. Classements possibles : par mois, par semestre, pour l'année ; bulletins par
+    semestre et annuel, pour un élève ou toute la classe.
+
+### Interprétation à valider ⚠
+
+34. La demande décrit le semestre comme « composition × 2 + la **somme** des
+    moyennes des mois, le tout divisé par 3 ». Pris à la lettre, ce calcul
+    dépasserait 20 (trois mois de 15 donneraient (30 + 45) ÷ 3 = 25). GESCO
+    applique donc : **(2 × composition + moyenne des autres mois) ÷ 3**, où « moyenne
+    des autres mois » est la moyenne de leurs moyennes mensuelles, arrondie à 2
+    décimales avant d'être combinée. Le semestre reste ainsi sur 20, et la
+    composition compte deux fois plus qu'un ensemble de mois. Exemple : composition
+    18 ; octobre 14, novembre 15,33, décembre 16 → moyenne des mois 15,11 →
+    semestre 1 = (36 + 15,11) ÷ 3 = 17,04.
+35. Un mois sans aucune note est ignoré dans la moyenne des autres mois. Si la
+    composition manque, le semestre est la moyenne des autres mois seule ; si
+    tous les autres mois manquent, c'est la composition seule. Dans les deux cas
+    le résultat est marqué **incomplet**. L'option « Exiger tous les mois pour calculer
+    une période » (Paramètres > Résultats) supprime la moyenne tant qu'il manque une partie.
+36. **Pondération** : par défaut les moyennes sont pondérées par les coefficients
+    (identique à « somme des notes ÷ nombre de matières » quand tous valent 1).
+    L'option « moyenne simple » ignore les coefficients (Paramètres > Périodes,
+    par cycle).
+
+### Compatibilité
+
+37. Les années déjà créées gardent leur calendrier : la mise à jour de la base
+    (version 5) ne remplace que les calendriers standard non modifiés des années
+    non archivées. Une année archivée ou un calendrier personnalisé reste sur
+    l'ancienne méthode. Avant toute mise à jour, une copie de la base est
+    enregistrée dans le dossier `sauvegardes`.
+38. Les matières et coefficients se règlent **par cycle** (et par option au lycée)
+    dans Paramètres > Cycles et programmes : une matière ajoutée au programme est
+    ajoutée à toutes les classes concernées. Une matière qui a déjà des notes ou des
+    évaluations n'est jamais retirée d'une classe automatiquement.

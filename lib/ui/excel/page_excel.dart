@@ -7,6 +7,7 @@ import '../../documents/ouvrir_document.dart';
 import '../../domain/permissions.dart';
 import '../commun/chargeur.dart';
 import '../commun/composants.dart';
+import 'carte_echange.dart';
 import 'donnees_excel.dart';
 import 'vue_exports.dart';
 import 'vue_import_eleves.dart';
@@ -102,8 +103,9 @@ class _PageExcelState extends State<PageExcel> {
       children: [
         TitreSection(
           'Fichiers Excel',
-          sousTitre: 'Année ${annee.libelle} · exporter les données, préparer les '
-              'listes de notes des enseignants, importer des élèves et des notes.',
+          sousTitre: 'Année ${annee.libelle} · exporter les données (Excel ou autre base de '
+              'données), préparer les listes de notes des enseignants, importer des élèves '
+              'et des notes.',
         ),
         const SizedBox(height: 16),
         Align(
@@ -138,12 +140,24 @@ class _PageExcelState extends State<PageExcel> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 820),
             child: switch (_vue) {
-              _Vue.exporter => VueExports(
-                  etat: widget.etat,
-                  donnees: d,
-                  ouvreur: widget.ouvreur,
-                  dossier: widget.dossier,
-                  maintenant: widget.maintenant,
+              _Vue.exporter => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    VueExports(
+                      etat: widget.etat,
+                      donnees: d,
+                      ouvreur: widget.ouvreur,
+                      dossier: widget.dossier,
+                      maintenant: widget.maintenant,
+                    ),
+                    const SizedBox(height: 24),
+                    CarteEchange(
+                      etat: widget.etat,
+                      ouvreur: widget.ouvreur,
+                      dossier: widget.dossier,
+                      maintenant: widget.maintenant,
+                    ),
+                  ],
                 ),
               _Vue.listes => VueListesVierges(
                   etat: widget.etat,

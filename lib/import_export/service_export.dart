@@ -3,6 +3,7 @@
 /// classeur et vérifie le fichier enregistré.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -16,6 +17,7 @@ import '../domain/periodes.dart';
 import '../domain/permissions.dart';
 import '../tableur/classeur.dart';
 import '../tableur/xlsx.dart';
+import 'export_base_externe.dart';
 import 'exports_excel.dart';
 import 'liste_vierge.dart';
 import 'modele_export.dart';
@@ -149,6 +151,44 @@ class FichierEnregistre {
 /// partie de l'année scolaire (octobre à juin), sinon octobre.
 int moisParDefaut(DateTime maintenant) =>
     moisScolaires.contains(maintenant.month) ? maintenant.month : moisScolaires.first;
+
+/// Les fichiers de l'échange avec une autre base de données, prêts à écrire.
+class FichiersEchange {
+  const FichiersEchange({
+    required this.paquet,
+    required this.classeur,
+    required this.json,
+    required this.nomBase,
+  });
+
+  final PaquetEchange paquet;
+
+  /// Contenu du classeur Excel (une feuille par table).
+  final Uint8List classeur;
+
+  /// Contenu du fichier JSON ; null si l'utilisateur n'en veut pas.
+  final Uint8List? json;
+
+  /// Nom des fichiers sans horodatage ni extension.
+  final String nomBase;
+}
+
+/// Fichiers de l'échange enregistrés et vérifiés.
+class EchangeEnregistre {
+  const EchangeEnregistre({
+    required this.classeur,
+    required this.json,
+    required this.lignesParTable,
+  });
+
+  final File classeur;
+  final File? json;
+
+  /// Nombre de lignes de chaque table, tel que relu dans les fichiers.
+  final Map<String, int> lignesParTable;
+
+  int get nbLignes => lignesParTable.values.fold(0, (a, b) => a + b);
+}
 
 class ServiceExport {
   ServiceExport(this.services, {DateTime Function()? maintenant})
@@ -470,6 +510,115 @@ class ServiceExport {
           avertissements: avertissements,
         ),
     ];
+  }
+
+  // ------------------------------------------- Échange avec une autre base
+
+  /// Construit les fichiers de l'échange avec une autre base de données pour
+  /// l'année [anneeId] : tous les élèves, classes, matières, notes, moyennes et
+  /// méthodes de calcul, dans des tables à plat (voir `export_base_externe.dart`).
+  Future<FichiersEchange> construireEchange({
+    required int anneeId,
+    bool avecMoyennesMatieres = true,
+    bool avecJson = true,
+  }) async {
+    services.controle.exiger(Permission.importExport, 'exporter des données pour une autre base');
+    final ctx = await _contexte(anneeId);
+    final classes = await _classes(anneeId, null);
+    final fiches = await services.eleves.fichesInscrits(anneeId);
+    if (fiches.isEmpty) {
+      throw const ErreurGesco('Aucun élève n\'est inscrit pour cette année scolaire.');
+    }
+    final calculs = await chargerToutesLesClasses(services, anneeId, classes: classes);
+    final etablissement = await services.etablissements.lire();
+    final paquet = construirePaquetEchange(
+      contexte: ctx,
+      etablissement: etablissement,
+      calculs: calculs,
+      fiches: fiches,
+      avecMoyennesMatieres: avecMoyennesMatieres,
+    );
+    final classeur = ecrireClasseur(paquet.versFeuilles());
+    final json = avecJson ? Uint8List.fromList(utf8.encode(paquet.texteJson())) : null;
+    await services.controle.noter(
+      'export',
+      'echange',
+      details: '${paquet.tables.length} tables, '
+          '${paquet.lignesParTable.values.fold(0, (a, b) => a + b)} lignes'
+          '${avecJson ? ' (Excel et JSON)' : ' (Excel)'}',
+    );
+    return FichiersEchange(
+      paquet: paquet,
+      classeur: classeur,
+      json: json,
+      nomBase: 'Echange base de donnees ${ctx.annee}',
+    );
+  }
+
+  /// Enregistre les fichiers de l'échange dans [dossier] sans écraser aucun
+  /// fichier, puis les relit : ils ne sont annoncés comme créés que si chaque
+  /// table s'y retrouve avec le même nombre de lignes. En cas d'échec, les
+  /// fichiers déjà écrits sont supprimés.
+  Future<EchangeEnregistre> enregistrerEchange(
+    FichiersEchange f, {
+    Directory? dossier,
+  }) async {
+    final ecrits = <File>[];
+    try {
+      final classeur = await enregistrerFichier(
+        f.classeur,
+        f.nomBase,
+        'xlsx',
+        dossier: dossier,
+        maintenant: _maintenant(),
+      );
+      ecrits.add(classeur);
+      final relu = lireClasseur(await classeur.readAsBytes());
+      if (relu.feuilles.length != f.paquet.tables.length + 1 ||
+          relu.feuille(feuilleLisezMoi) == null) {
+        throw const ErreurGesco('Le classeur enregistré est incomplet.');
+      }
+      final lignesParTable = <String, int>{};
+      for (final t in f.paquet.tables) {
+        final feuille = relu.feuille(t.nom);
+        // La première ligne porte les noms des colonnes.
+        if (feuille == null || feuille.nbLignes - 1 != t.nbLignes) {
+          throw ErreurGesco('La table « ${t.nom} » est incomplète dans le classeur enregistré.');
+        }
+        lignesParTable[t.nom] = feuille.nbLignes - 1;
+      }
+
+      File? json;
+      if (f.json != null) {
+        json = await enregistrerFichier(
+          f.json!,
+          f.nomBase,
+          'json',
+          dossier: dossier,
+          maintenant: _maintenant(),
+        );
+        ecrits.add(json);
+        final lu = jsonDecode(utf8.decode(await json.readAsBytes())) as Map<String, dynamic>;
+        final tables = lu['tables'] as Map<String, dynamic>;
+        for (final t in f.paquet.tables) {
+          final table = tables[t.nom] as Map<String, dynamic>?;
+          final lignes = table == null ? null : table['lignes'] as List<dynamic>;
+          if (lignes == null || lignes.length != t.nbLignes) {
+            throw ErreurGesco('La table « ${t.nom} » est incomplète dans le fichier JSON.');
+          }
+        }
+      }
+      return EchangeEnregistre(classeur: classeur, json: json, lignesParTable: lignesParTable);
+    } catch (e) {
+      for (final fichier in ecrits) {
+        if (fichier.existsSync()) await fichier.delete();
+      }
+      if (e is ErreurGesco) rethrow;
+      throw const ErreurGesco(
+        'Les fichiers n\'ont pas pu être vérifiés après leur enregistrement ; '
+        'ils ont été supprimés. Réessayez ou choisissez un autre dossier.',
+      );
+    }
   }
 
   // ------------------------------------------------------------ Enregistrement
