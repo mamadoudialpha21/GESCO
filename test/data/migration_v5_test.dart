@@ -257,7 +257,7 @@ void main() {
     final copies = Directory(p.join(dossier.path, 'sauvegardes'))
         .listSync()
         .map((f) => p.basename(f.path))
-        .where((n) => n.startsWith('${GescoDatabase.prefixeAvantMiseAJour}v4-vers-v5'))
+        .where((n) => n.startsWith('${GescoDatabase.prefixeAvantMiseAJour}v4-vers-v${GescoDatabase.versionSchema}'))
         .toList();
     expect(copies, hasLength(1));
   });
