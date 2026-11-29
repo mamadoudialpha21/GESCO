@@ -45,11 +45,11 @@ controler guinee_mensuel_vide "${entete[@]}" "${bloc_eleve[@]}" "${pied[@]}" "${
   "BULLETIN DE NOTES MENSUEL" "TOTAUX"
 controler guinee_mensuel_abs "ABS" "DISP"
 controler guinee_composition "BULLETIN DE COMPOSITION n° 2" "TOTAUX"
-controler guinee_semestre1 "BULLETIN DU SEMESTRE 1" "COMPO 1" "OCT." "NOV." "DÉC." "ABS" "MOYENNE" "RANG" "TOTAUX"
-controler guinee_semestre2 "BULLETIN DU SEMESTRE 2" "COMPO 2" "FÉVR." "MARS" "AVR." "MAI"
-controler guinee_annuel "BULLETIN ANNUEL" "SEMESTRE 1" "SEMESTRE 2" "ANNUELLE" \
+controler guinee_semestre1 "BULLETIN DU SEMESTRE 1" "COMPO" "OCT." "NOV." "DÉC." "ABS" "MOYENNE" "RANG" "TOTAUX"
+controler guinee_semestre2 "BULLETIN DU SEMESTRE 2" "COMPO" "FÉVR." "MARS" "AVR." "MAI"
+controler guinee_annuel "BULLETIN ANNUEL" "SEMESTRE" "ANNUELLE" \
   "DÉCISION DU CONSEIL DE CLASSE" "Félicitations du conseil de classe"
-controler guinee_annuel_primaire "BULLETIN ANNUEL" "COMPO 1" "COMPO 2" "COMPO 3"
+controler guinee_annuel_primaire "BULLETIN ANNUEL" "COMPO"
 controler guinee_15_matieres_longues "BULLETIN DE NOTES MENSUEL" "TOTAUX" "MOYENNE GENERALE :"
 controler guinee_sans_images "${entete[@]}" "BULLETIN DE NOTES MENSUEL"
 

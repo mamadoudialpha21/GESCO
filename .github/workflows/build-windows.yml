@@ -55,8 +55,12 @@ jobs:
           for f in captures/*.pdf; do pdftoppm -r 100 -png -f 1 -l 2 "$f" "${f%.pdf}"; done
 
       # Relit le texte réellement imprimé dans les PDF « Modèle Guinée » (et leur
-      # nombre de pages) : ce contrôle bloque le workflow s'il échoue.
+      # nombre de pages). Le résultat est repris par l'étape finale, qui fait
+      # échouer le workflow ; il n'arrête pas la publication des captures, pour
+      # pouvoir regarder les PDF en cas d'échec.
       - name: Contrôle du texte des bulletins « Modèle Guinée »
+        id: controle_guinee
+        continue-on-error: true
         run: |
           sudo apt-get install -y poppler-utils
           bash tool/controle_pdf_guinee.sh captures
@@ -89,6 +93,12 @@ jobs:
           else
             echo "Aucune capture produite"
           fi
+
+      - name: Résultat du contrôle des bulletins « Modèle Guinée »
+        if: steps.controle_guinee.outcome == 'failure'
+        run: |
+          echo "Le contrôle du texte des bulletins « Modèle Guinée » a échoué (voir l'étape correspondante)."
+          exit 1
 
   windows:
     name: Compilation et installateur .exe
