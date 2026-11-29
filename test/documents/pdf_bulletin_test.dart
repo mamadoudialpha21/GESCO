@@ -27,11 +27,12 @@ void main() {
   }) =>
       genererBulletinsPdf(bulletins, style: style, polices: p);
 
-  group('les huit styles', () {
-    test('la liste contient les huit styles demandés, sans doublon', () {
-      expect(StyleBulletin.tous.length, 8);
-      expect({for (final s in StyleBulletin.tous) s.id}.length, 8);
+  group('les styles', () {
+    test('la liste contient le Modèle Guinée puis les huit styles existants, sans doublon', () {
+      expect(StyleBulletin.tous.length, 9);
+      expect({for (final s in StyleBulletin.tous) s.id}.length, 9);
       expect([for (final s in StyleBulletin.tous) s.nom], [
+        'Modèle Guinée',
         'Classique bleu',
         'Couleurs guinéennes',
         'Élégant rose',
@@ -43,12 +44,15 @@ void main() {
       ]);
     });
 
-    test('retrouver un style par son identifiant, style classique si inconnu', () {
+    test('retrouver un style par son identifiant, Modèle Guinée si inconnu ou jamais choisi', () {
       for (final s in StyleBulletin.tous) {
         expect(StyleBulletin.parId(s.id), same(s));
       }
-      expect(StyleBulletin.parId('inconnu'), same(StyleBulletin.classiqueBleu));
-      expect(StyleBulletin.parId(null), same(StyleBulletin.classiqueBleu));
+      expect(StyleBulletin.parId('inconnu'), same(StyleBulletin.modeleGuineeStyle));
+      expect(StyleBulletin.parId(null), same(StyleBulletin.modeleGuineeStyle));
+      expect(StyleBulletin.parDefaut.modeleGuinee, isTrue);
+      // Un choix déjà enregistré par l'utilisateur est respecté.
+      expect(StyleBulletin.parId('classique_bleu'), same(StyleBulletin.classiqueBleu));
     });
 
     for (final style in StyleBulletin.tous) {

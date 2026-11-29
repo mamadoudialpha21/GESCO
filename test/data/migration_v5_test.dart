@@ -94,9 +94,9 @@ void main() {
     if (dossier.existsSync()) await dossier.delete(recursive: true);
   });
 
-  test('la base passe en version 5, intacte', () async {
+  test('la base passe à la version courante, intacte', () async {
     final gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
-    expect(await gdb.version(), 5);
+    expect(await gdb.version(), GescoDatabase.versionSchema);
     expect(await gdb.verifierIntegrite(), isEmpty);
     await gdb.fermer();
   });
@@ -273,7 +273,7 @@ void main() {
     });
     await gdb.fermer();
     gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
-    expect(await gdb.version(), 5);
+    expect(await gdb.version(), GescoDatabase.versionSchema);
     expect((await gdb.db.query('programme_matiere')).length, 1);
     expect((await gdb.db.query('config_calendrier_cycle')).length, 2);
     await gdb.fermer();

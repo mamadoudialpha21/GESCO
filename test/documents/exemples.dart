@@ -10,6 +10,7 @@ import 'package:gesco/documents/modele_bulletin.dart';
 import 'package:gesco/documents/modele_classement.dart';
 import 'package:gesco/documents/modele_fiche_notes.dart';
 import 'package:gesco/documents/polices_pdf.dart';
+import 'package:gesco/domain/calendrier.dart' show MethodeCalcul;
 import 'package:gesco/domain/statistiques.dart';
 
 /// Les polices lues dans le dépôt (le test s'exécute depuis la racine).
@@ -269,3 +270,125 @@ FicheNotes ficheNotesExemple({
       ],
       dateEdition: DateTime(2026, 11, 22),
     );
+
+/// Les neuf matières du modèle de bulletin guinéen (docs/modele_bulletin_mensuel.jpg)
+/// et leurs coefficients.
+const matieresModeleGuinee = <(String, int)>[
+  ('Géographie', 100),
+  ('Mathématique', 200),
+  ('Biologie', 100),
+  ('Rédaction', 100),
+  ('Histoire', 100),
+  ('Physique', 100),
+  ('ECM', 100),
+  ('Chimie', 100),
+  ('Dictée et Questions', 200),
+];
+
+/// Bulletin d'exemple du style « Modèle Guinée ». Les établissements, la ville
+/// et la date reprennent le modèle ; les notes sont déterministes.
+///
+/// - [colonnes] : titres des colonnes de détail (mois d'un semestre, périodes de
+///   l'année) ; vide pour un bulletin mensuel ou de composition.
+/// - [absents] : la troisième matière est « absent », la cinquième « dispensé ».
+/// - [texteLong] : noms de matières et appréciations très longs.
+Bulletin bulletinGuinee({
+  TypeBulletin type = TypeBulletin.mensuel,
+  String periodeLibelle = 'Novembre',
+  int? numeroPeriode,
+  MethodeCalcul methode = MethodeCalcul.semestresCompo,
+  int nbMatieres = 9,
+  bool avecNotes = true,
+  bool texteLong = false,
+  bool avecImages = true,
+  bool absents = false,
+  bool ponderee = true,
+  List<String> colonnes = const [],
+  String couleurTableau = '#C2258F',
+  String nom = 'DIALLO',
+  String prenom = 'Aminata',
+  String matricule = '2026-0012',
+}) {
+  String nomMatiere(int i) {
+    final base = i < matieresModeleGuinee.length
+        ? matieresModeleGuinee[i].$1
+        : nomsMatieres[i % nomsMatieres.length];
+    return texteLong ? '$base et enseignements complémentaires approfondis' : base;
+  }
+
+  final lignes = [
+    for (var i = 0; i < nbMatieres; i++)
+      LigneBulletin(
+        matiere: nomMatiere(i),
+        coefficient: i < matieresModeleGuinee.length ? matieresModeleGuinee[i].$2 : 100,
+        statut: avecNotes && absents && i == 2
+            ? statutAbsent
+            : (avecNotes && absents && i == 4 ? statutDispense : ''),
+        note: avecNotes && !(absents && (i == 2 || i == 4)) ? 800 + (i * 437) % 1100 : null,
+        detail: [
+          for (var k = 0; k < colonnes.length; k++)
+            CelluleNote(
+              note: avecNotes && !(absents && i == 2 && k == 1) ? 700 + (i * 311 + k * 173) % 1200 : null,
+              statut: avecNotes && absents && i == 2 && k == 1 ? statutAbsent : '',
+            ),
+        ],
+        appreciation: avecNotes
+            ? (texteLong
+                ? 'Résultats encourageants mais irréguliers : l\'élève doit revoir '
+                    'régulièrement les leçons et soigner la présentation de ses devoirs.'
+                : appreciationsMatieres[i % appreciationsMatieres.length])
+            : '',
+      ),
+  ];
+  return Bulletin(
+    type: type,
+    periodeLibelle: periodeLibelle,
+    anneeLibelle: '2025-2026',
+    etablissementNom: 'Complexe Scolaire Nialy International de Guinée',
+    devise: 'Excellence – Rigueur – Qualité',
+    directeur: 'M. Mamadou Camara',
+    logo: avecImages ? image('logo_exemple.png') : null,
+    signature: avecImages ? image('signature_exemple.png') : null,
+    cachet: avecImages ? image('cachet_exemple.png') : null,
+    classeNom: '9e A',
+    niveau: '9ème année',
+    eleveNom: nom,
+    elevePrenom: prenom,
+    matricule: matricule,
+    sexe: 'F',
+    dateNaissance: '2011-03-05',
+    lieuNaissance: 'Conakry',
+    photo: avecImages ? image('photo_exemple.png') : null,
+    lignes: lignes,
+    moyenne: avecNotes ? 1342 : null,
+    rang: avecNotes ? 3 : null,
+    exAequo: false,
+    effectif: 42,
+    mention: avecNotes ? 'Assez bien' : '',
+    decision: avecNotes ? 'Admis(e)' : '',
+    appreciation: avecNotes
+        ? (texteLong
+            ? 'Élève sérieuse, dont les résultats sont encourageants. Elle doit poursuivre '
+                'ses efforts en mathématiques et en sciences, et participer davantage à l\'oral.'
+            : 'Élève sérieuse, résultats encourageants.')
+        : '',
+    decisionConseil: avecNotes ? 'Félicitations du conseil de classe' : '',
+    dateEdition: DateTime(2025, 11, 17),
+    ministere: 'MEPU-A',
+    ire: 'CONAKRY',
+    depDce: 'TOMBOLIA',
+    ville: 'Conakry',
+    couleurTableau: couleurTableau,
+    ponderee: ponderee,
+    colonnes: [
+      for (var k = 0; k < colonnes.length; k++)
+        ColonneBulletin(
+          titre: colonnes[k],
+          moyenne: avecNotes ? 1100 + k * 130 : null,
+          rang: avecNotes ? 3 + k : null,
+        ),
+    ],
+    numeroPeriode: numeroPeriode,
+    methode: methode,
+  );
+}

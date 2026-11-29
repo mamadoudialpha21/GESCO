@@ -6,6 +6,7 @@ import '../data/modeles_donnees.dart';
 import '../documents/modele_bulletin.dart';
 import '../domain/arrondi.dart';
 import '../domain/calendrier.dart';
+import '../domain/modeles.dart';
 import '../domain/moteur_resultats.dart';
 import '../domain/periodes.dart';
 import 'appreciations_classe.dart';
@@ -107,6 +108,61 @@ List<Bulletin> construireBulletins({
       ? {for (final entree in resultatsPeriodes.entries) entree.key.libelle: entree.value}
       : recapMois;
 
+  // « Modèle Guinée » : colonnes de détail (un mois, une période) d'un bulletin
+  // de semestre ou annuel. Les bulletins mensuels et de composition n'en ont pas.
+  final calendrier = calcul.calendrier;
+  final specs = <_SpecColonne>[];
+  if (type == TypeBulletin.annuel) {
+    for (final p in calendrier.periodes) {
+      specs.add(_SpecColonne(
+        titre: p.libelle,
+        portee: Portee.periode(p),
+        mois: p.mois.length == 1 ? p.mois.first : null,
+      ));
+    }
+  } else if (type == TypeBulletin.periodique &&
+      periodeChoisie != null &&
+      calendrier.methode != MethodeCalcul.compositions) {
+    for (final m in moisScolaires) {
+      if (!periodeChoisie.mois.contains(m)) continue;
+      final n = calendrier.numeroCompo(m);
+      specs.add(_SpecColonne(
+        titre: n == null ? libelleMoisCourt(m) : 'Compo $n\n(${libelleMoisCourt(m)})',
+        portee: Portee.mois(m),
+        mois: m,
+      ));
+    }
+  }
+  final resultatsColonnes = [
+    for (final c in specs) {for (final r in calcul.resultats(c.portee)) r.inscriptionId: r},
+  ];
+  final matieresColonnes = [
+    for (final c in specs)
+      {
+        for (final m in calcul.matieres)
+          m.id: {for (final r in calcul.moteur.classementMatiere(m.id, c.portee)) r.inscriptionId: r},
+      },
+  ];
+
+  // Mois dont on lit les statuts ABS / DISP pour la colonne « NOTES ».
+  final moisNotes = portee.moisChoisi ??
+      (periodeChoisie != null && periodeChoisie.mois.length == 1 ? periodeChoisie.mois.first : null);
+  final donneesParInscription = {for (final d in calcul.donnees) d.inscriptionId: d};
+  String statut(int inscriptionId, int matiereId, int? mois) {
+    if (mois == null) return '';
+    return switch (donneesParInscription[inscriptionId]?.saisie(matiereId, mois)?.etat) {
+      EtatNote.absent => statutAbsent,
+      EtatNote.dispense => statutDispense,
+      _ => '',
+    };
+  }
+
+  int? numeroPeriode;
+  if (type == TypeBulletin.periodique && periodeChoisie != null) {
+    final i = calendrier.periodes.indexWhere((p) => p.cle == periodeChoisie.cle);
+    if (i >= 0) numeroPeriode = i + 1;
+  }
+
   final retenus = [
     for (final e in calcul.eleves)
       if (inscriptions != null ? inscriptions.contains(e.inscriptionId) : e.actif) e,
@@ -147,6 +203,18 @@ List<Bulletin> construireBulletins({
               LigneBulletin(
                 matiere: m.nom,
                 coefficient: m.coefficient,
+                statut: parMatiere[m.id]![e.inscriptionId]?.note == null
+                    ? statut(e.inscriptionId, m.id, moisNotes)
+                    : '',
+                detail: [
+                  for (var k = 0; k < specs.length; k++)
+                    CelluleNote(
+                      note: matieresColonnes[k][m.id]?[e.inscriptionId]?.note,
+                      statut: matieresColonnes[k][m.id]?[e.inscriptionId]?.note == null
+                          ? statut(e.inscriptionId, m.id, specs[k].mois)
+                          : '',
+                    ),
+                ],
                 note: parMatiere[m.id]![e.inscriptionId]?.note,
                 rang: parMatiere[m.id]![e.inscriptionId]?.rang,
                 moyenneClasse: statsMatiere[m.id]!.$1,
@@ -181,9 +249,37 @@ List<Bulletin> construireBulletins({
           ],
           recapitulatifFinal: type == TypeBulletin.annuel ? 'Année' : periodeLibelle,
           dateEdition: dateEdition,
+          ministere: etablissement.ministere,
+          ire: etablissement.ire,
+          depDce: etablissement.depDce,
+          ville: etablissement.ville,
+          drapeau: etablissement.drapeau,
+          titreSignataire: etablissement.titreSignataire,
+          couleurTableau: etablissement.couleurTableau,
+          ponderee: calendrier.ponderee,
+          colonnes: [
+            for (var k = 0; k < specs.length; k++)
+              ColonneBulletin(
+                titre: specs[k].titre,
+                moyenne: resultatsColonnes[k][e.inscriptionId]?.moyenne,
+                rang: resultatsColonnes[k][e.inscriptionId]?.rang,
+              ),
+          ],
+          numeroPeriode: numeroPeriode,
+          methode: calendrier.methode,
         );
       }(),
   ];
+}
+
+/// Une colonne de détail d'un bulletin : son titre, son étendue et, quand elle
+/// correspond à un seul mois, ce mois (pour retrouver les absences).
+class _SpecColonne {
+  const _SpecColonne({required this.titre, required this.portee, this.mois});
+
+  final String titre;
+  final Portee portee;
+  final int? mois;
 }
 
 /// Première valeur non vide (la saisie de l'utilisateur d'abord).

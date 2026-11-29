@@ -151,7 +151,7 @@ void main() {
     expect(dossier.listSync().every((e) => !e.path.endsWith('.tmp')), isTrue);
   }
 
-  testWidgets('l\'onglet Bulletins propose les huit styles et les boutons d\'édition',
+  testWidgets('l\'onglet Bulletins propose les neuf styles et les boutons d\'édition',
       (tester) async {
     await demarrer(tester);
     await ouvrirOnglet(tester);
@@ -167,6 +167,7 @@ void main() {
     await tester.tap(find.byKey(const Key('choix_style')));
     await tester.pumpAndSettle();
     for (final nom in [
+      'Modèle Guinée',
       'Classique bleu',
       'Couleurs guinéennes',
       'Élégant rose',

@@ -2,7 +2,7 @@ name: GESCO - tests et installateur Windows
 
 on:
   push:
-    branches: [main, master]
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -52,7 +52,14 @@ jobs:
         run: |
           flutter test tool/exemples_pdf_test.dart --reporter expanded
           sudo apt-get install -y poppler-utils
-          for f in captures/*.pdf; do pdftoppm -r 80 -png -f 1 -l 2 "$f" "${f%.pdf}"; done
+          for f in captures/*.pdf; do pdftoppm -r 100 -png -f 1 -l 2 "$f" "${f%.pdf}"; done
+
+      # Relit le texte réellement imprimé dans les PDF « Modèle Guinée » (et leur
+      # nombre de pages) : ce contrôle bloque le workflow s'il échoue.
+      - name: Contrôle du texte des bulletins « Modèle Guinée »
+        run: |
+          sudo apt-get install -y poppler-utils
+          bash tool/controle_pdf_guinee.sh captures
 
       # Classeurs Excel d'exemple (exports, liste vierge) : servent à vérifier
       # le rendu réel des fichiers. Ne bloque jamais le workflow.
@@ -61,7 +68,7 @@ jobs:
         run: flutter test tool/exemples_excel_test.dart --reporter expanded
 
       - name: Publier les captures sur la branche « captures »
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/finalisation'
         continue-on-error: true
         run: |
           if ls captures/*.png >/dev/null 2>&1; then

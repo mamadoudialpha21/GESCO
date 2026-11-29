@@ -8,6 +8,7 @@ import '../../domain/permissions.dart';
 import '../commun/composants.dart';
 import '../commun/dialogues.dart';
 import '../commun/selecteur_image.dart';
+import '../theme.dart';
 
 /// Nom, logo, adresse et coordonnées de l'établissement. Le logo apparaîtra
 /// automatiquement sur tous les documents imprimables.
@@ -28,9 +29,26 @@ class _OngletEtablissementState extends State<OngletEtablissement> {
   late final TextEditingController _directeur;
   late final TextEditingController _devise;
   late final TextEditingController _infosAdmin;
+  late final TextEditingController _ministere;
+  late final TextEditingController _ire;
+  late final TextEditingController _depDce;
+  late final TextEditingController _ville;
+  late final TextEditingController _titreSignataire;
+  late final TextEditingController _couleur;
   Uint8List? _logo;
   Uint8List? _signature;
   Uint8List? _cachet;
+  Uint8List? _drapeau;
+
+  /// Couleurs proposées pour l'en-tête du tableau des bulletins.
+  static const List<(String, String)> _couleursProposees = [
+    ('Magenta', '#C2258F'),
+    ('Bleu marine', '#1F3A68'),
+    ('Vert', '#007A4D'),
+    ('Rouge', '#B3202A'),
+    ('Violet', '#5B2A86'),
+    ('Anthracite', '#2B2F36'),
+  ];
 
   @override
   void initState() {
@@ -43,9 +61,16 @@ class _OngletEtablissementState extends State<OngletEtablissement> {
     _directeur = TextEditingController(text: e.directeur);
     _devise = TextEditingController(text: e.devise);
     _infosAdmin = TextEditingController(text: e.infosAdmin);
+    _ministere = TextEditingController(text: e.ministere);
+    _ire = TextEditingController(text: e.ire);
+    _depDce = TextEditingController(text: e.depDce);
+    _ville = TextEditingController(text: e.ville);
+    _titreSignataire = TextEditingController(text: e.titreSignataire);
+    _couleur = TextEditingController(text: e.couleurTableau);
     _logo = e.logo;
     _signature = e.signatureDirecteur;
     _cachet = e.cachet;
+    _drapeau = e.drapeau;
   }
 
   @override
@@ -57,6 +82,12 @@ class _OngletEtablissementState extends State<OngletEtablissement> {
     _directeur.dispose();
     _devise.dispose();
     _infosAdmin.dispose();
+    _ministere.dispose();
+    _ire.dispose();
+    _depDce.dispose();
+    _ville.dispose();
+    _titreSignataire.dispose();
+    _couleur.dispose();
     super.dispose();
   }
 
@@ -77,6 +108,18 @@ class _OngletEtablissementState extends State<OngletEtablissement> {
     if (image != null) setState(() => _cachet = image);
   }
 
+  Future<void> _choisirDrapeau() async {
+    final image = await _choisirImage('Le drapeau');
+    if (image != null) setState(() => _drapeau = image);
+  }
+
+  /// Couleur écrite dans le champ, ou null si l'écriture n'est pas valide.
+  Color? get _couleurSaisie {
+    final texte = _couleur.text.trim();
+    if (!Etablissement.formeCouleur.hasMatch(texte)) return null;
+    return Color(0xFF000000 | int.parse(texte.substring(1), radix: 16));
+  }
+
   Future<void> _enregistrer() async {
     final etat = widget.etat;
     final ok = await executer(
@@ -93,6 +136,13 @@ class _OngletEtablissementState extends State<OngletEtablissement> {
           infosAdmin: _infosAdmin.text,
           signatureDirecteur: _signature,
           cachet: _cachet,
+          ministere: _ministere.text,
+          ire: _ire.text,
+          depDce: _depDce.text,
+          ville: _ville.text,
+          drapeau: _drapeau,
+          titreSignataire: _titreSignataire.text,
+          couleurTableau: _couleur.text,
         ),
       ),
       succes: 'Informations de l\'établissement enregistrées.',
@@ -190,6 +240,128 @@ class _OngletEtablissementState extends State<OngletEtablissement> {
                       image: _cachet,
                       onChoisir: _choisirCachet,
                       onRetirer: () => setState(() => _cachet = null),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Bulletin « Modèle Guinée »',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Ces informations sont imprimées en en-tête et en pied du bulletin. '
+                      'Une ligne laissée vide n\'est pas imprimée.',
+                      style: TextStyle(color: CouleursGesco.gris),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: const Key('etab_ministere'),
+                      controller: _ministere,
+                      decoration: champ('Code du ministère', aide: 'Par exemple MEPU-A'),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: const Key('etab_ire'),
+                            controller: _ire,
+                            decoration: champ(
+                              'IRE (inspection régionale)',
+                              aide: 'Imprimé « IRE : ... »',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: TextField(
+                            key: const Key('etab_dep_dce'),
+                            controller: _depDce,
+                            decoration: champ(
+                              'DEP/DCE (direction)',
+                              aide: 'Imprimé « DEP/DCE : ... »',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: const Key('etab_ville'),
+                            controller: _ville,
+                            decoration: champ(
+                              'Ville',
+                              aide: 'Imprimée devant la date : « CONAKRY, le ... »',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: TextField(
+                            key: const Key('etab_titre_signataire'),
+                            controller: _titreSignataire,
+                            decoration: champ(
+                              'Titre du signataire',
+                              aide: 'Imprimé au-dessus de la signature',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: const Key('etab_couleur'),
+                            controller: _couleur,
+                            onChanged: (_) => setState(() {}),
+                            decoration: champ(
+                              'Couleur de l\'en-tête du tableau',
+                              aide: 'Au format #RRGGBB, par exemple #C2258F',
+                              erreur: _couleurSaisie == null ? 'Couleur non valide' : null,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          key: const Key('etab_couleur_apercu'),
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: _couleurSaisie ?? Colors.white,
+                            border: Border.all(color: CouleursGesco.bordureChamp),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final (nom, code) in _couleursProposees)
+                          ActionChip(
+                            key: Key('etab_couleur_$code'),
+                            avatar: CircleAvatar(
+                              backgroundColor:
+                                  Color(0xFF000000 | int.parse(code.substring(1), radix: 16)),
+                            ),
+                            label: Text(nom),
+                            onPressed: () => setState(() => _couleur.text = code),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    SelecteurImage(
+                      titre: 'Drapeau (le drapeau de la Guinée est utilisé tant qu\'aucune image n\'est choisie)',
+                      image: _drapeau,
+                      onChoisir: _choisirDrapeau,
+                      onRetirer: () => setState(() => _drapeau = null),
                     ),
                     const SizedBox(height: 24),
                     FilledButton.icon(

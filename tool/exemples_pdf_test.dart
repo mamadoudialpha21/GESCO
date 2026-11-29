@@ -14,6 +14,7 @@ import 'package:gesco/documents/pdf_bulletin.dart';
 import 'package:gesco/documents/pdf_classement.dart';
 import 'package:gesco/documents/pdf_fiche_notes.dart';
 import 'package:gesco/documents/styles_bulletin.dart';
+import 'package:gesco/domain/calendrier.dart' show MethodeCalcul;
 
 import '../test/documents/exemples.dart';
 
@@ -55,6 +56,84 @@ void main() {
             bulletinExemple(nom: 'ELEVE$i', prenom: 'Prénom$i', matricule: '2026-001$i'),
         ],
         StyleBulletin.couleursGuineennes);
+
+    // Bulletins « Modèle Guinée » : mêmes matières et mêmes établissements que le
+    // modèle (docs/modele_bulletin_mensuel.jpg), pour les comparer à l'image.
+    const guinee = StyleBulletin.modeleGuineeStyle;
+    const colonnesS1 = ['Oct.', 'Nov.', 'Déc.', 'Compo 1\n(Janv.)'];
+    const colonnesS2 = ['Févr.', 'Mars', 'Avr.', 'Mai', 'Compo 2\n(Juin)'];
+    await ecrire('guinee_mensuel', [bulletinGuinee()], guinee);
+    await ecrire('guinee_mensuel_vide', [bulletinGuinee(avecNotes: false)], guinee);
+    await ecrire('guinee_mensuel_abs', [bulletinGuinee(absents: true)], guinee);
+    await ecrire(
+        'guinee_composition',
+        [
+          bulletinGuinee(
+            type: TypeBulletin.periodique,
+            periodeLibelle: 'Compo 2 (mars)',
+            numeroPeriode: 2,
+            methode: MethodeCalcul.compositions,
+            nbMatieres: 8,
+          ),
+        ],
+        guinee);
+    await ecrire(
+        'guinee_semestre1',
+        [
+          bulletinGuinee(
+            type: TypeBulletin.periodique,
+            periodeLibelle: 'Semestre 1',
+            numeroPeriode: 1,
+            colonnes: colonnesS1,
+            absents: true,
+          ),
+        ],
+        guinee);
+    await ecrire(
+        'guinee_semestre2',
+        [
+          bulletinGuinee(
+            type: TypeBulletin.periodique,
+            periodeLibelle: 'Semestre 2',
+            numeroPeriode: 2,
+            colonnes: colonnesS2,
+            nbMatieres: 12,
+          ),
+        ],
+        guinee);
+    await ecrire(
+        'guinee_annuel',
+        [
+          bulletinGuinee(
+            type: TypeBulletin.annuel,
+            periodeLibelle: 'Année scolaire',
+            colonnes: const ['Semestre 1', 'Semestre 2'],
+          ),
+        ],
+        guinee);
+    await ecrire(
+        'guinee_annuel_primaire',
+        [
+          bulletinGuinee(
+            type: TypeBulletin.annuel,
+            periodeLibelle: 'Année scolaire',
+            methode: MethodeCalcul.compositions,
+            colonnes: const ['Compo 1 (décembre)', 'Compo 2 (mars)', 'Compo 3 (juin)'],
+            nbMatieres: 10,
+          ),
+        ],
+        guinee);
+    await ecrire('guinee_15_matieres_longues',
+        [bulletinGuinee(nbMatieres: 15, texteLong: true)], guinee);
+    await ecrire('guinee_30_matieres', [bulletinGuinee(nbMatieres: 30)], guinee);
+    await ecrire('guinee_sans_images', [bulletinGuinee(avecImages: false)], guinee);
+    await ecrire(
+        'guinee_classe',
+        [
+          for (var i = 0; i < 5; i++)
+            bulletinGuinee(nom: 'ELEVE$i', prenom: 'Prénom$i', matricule: '2026-001$i'),
+        ],
+        guinee);
 
     Future<void> ecrireClassement(String nom, DocumentClassement d, StyleBulletin style) async {
       final pdf = await genererClassementPdf(d, style: style, polices: p);

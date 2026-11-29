@@ -75,7 +75,7 @@ class VueBulletins extends StatefulWidget {
 }
 
 class _VueBulletinsState extends State<VueBulletins> {
-  StyleBulletin _style = StyleBulletin.classiqueBleu;
+  StyleBulletin _style = StyleBulletin.parDefaut;
   bool _styleChoisi = false;
 
   /// 0 : toute la classe ; sinon, identifiant d'inscription d'un élève.

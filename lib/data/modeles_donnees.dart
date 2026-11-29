@@ -16,7 +16,23 @@ class Etablissement {
     this.infosAdmin = '',
     this.signatureDirecteur,
     this.cachet,
+    this.ministere = '',
+    this.ire = '',
+    this.depDce = '',
+    this.ville = '',
+    this.drapeau,
+    this.titreSignataire = titreSignataireParDefaut,
+    this.couleurTableau = couleurTableauParDefaut,
   });
+
+  /// Titre imprimé au-dessus de la signature tant que rien d'autre n'est saisi.
+  static const String titreSignataireParDefaut = 'Le Directeur Général';
+
+  /// Couleur de l'en-tête du tableau des bulletins « Modèle Guinée » (#RRGGBB).
+  static const String couleurTableauParDefaut = '#C2258F';
+
+  /// Écriture valide d'une couleur : # suivi de six chiffres hexadécimaux.
+  static final RegExp formeCouleur = RegExp(r'^#[0-9A-Fa-f]{6}$');
 
   final String nom;
   final String adresse;
@@ -42,6 +58,28 @@ class Etablissement {
   /// Cachet de l'établissement (image PNG ou JPEG), ou null.
   final Uint8List? cachet;
 
+  /// Code du ministère imprimé en haut à gauche du bulletin (« MEPU-A »).
+  final String ministere;
+
+  /// Inspection régionale de l'éducation (« CONAKRY »).
+  final String ire;
+
+  /// Direction préfectorale ou communale de l'éducation (« TOMBOLIA »).
+  final String depDce;
+
+  /// Ville imprimée devant la date, en bas du bulletin (« CONAKRY, le ... »).
+  final String ville;
+
+  /// Image du drapeau, ou null : le drapeau de la Guinée dessiné par
+  /// l'application est alors utilisé.
+  final Uint8List? drapeau;
+
+  /// Titre du signataire (« Le Directeur Général »).
+  final String titreSignataire;
+
+  /// Couleur de l'en-tête du tableau du bulletin, au format #RRGGBB.
+  final String couleurTableau;
+
   Etablissement copyWith({
     String? nom,
     String? adresse,
@@ -56,6 +94,14 @@ class Etablissement {
     bool supprimerSignature = false,
     Uint8List? cachet,
     bool supprimerCachet = false,
+    String? ministere,
+    String? ire,
+    String? depDce,
+    String? ville,
+    Uint8List? drapeau,
+    bool supprimerDrapeau = false,
+    String? titreSignataire,
+    String? couleurTableau,
   }) {
     return Etablissement(
       nom: nom ?? this.nom,
@@ -70,6 +116,13 @@ class Etablissement {
           ? null
           : (signatureDirecteur ?? this.signatureDirecteur),
       cachet: supprimerCachet ? null : (cachet ?? this.cachet),
+      ministere: ministere ?? this.ministere,
+      ire: ire ?? this.ire,
+      depDce: depDce ?? this.depDce,
+      ville: ville ?? this.ville,
+      drapeau: supprimerDrapeau ? null : (drapeau ?? this.drapeau),
+      titreSignataire: titreSignataire ?? this.titreSignataire,
+      couleurTableau: couleurTableau ?? this.couleurTableau,
     );
   }
 }

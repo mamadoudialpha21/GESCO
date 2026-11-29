@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../domain/arrondi.dart';
 import 'elements_pdf.dart';
 import 'modele_bulletin.dart';
+import 'pdf_bulletin_guinee.dart';
 import 'polices_pdf.dart';
 import 'styles_bulletin.dart';
 
@@ -23,6 +24,9 @@ Future<DocumentPdf> genererBulletinsPdf(
 }) async {
   if (bulletins.isEmpty) {
     throw ArgumentError('Aucun bulletin à imprimer.');
+  }
+  if (style.modeleGuinee) {
+    return genererBulletinsGuinee(bulletins, style: style, polices: polices);
   }
   final premier = bulletins.first;
   final outils = OutilsPdf(style: style, polices: polices);

@@ -46,6 +46,29 @@ String libelleMois(int mois) {
   return _nomsMois[mois - 1];
 }
 
+const List<String> _nomsMoisCourts = [
+  'Janv.',
+  'Févr.',
+  'Mars',
+  'Avr.',
+  'Mai',
+  'Juin',
+  'Juil.',
+  'Août',
+  'Sept.',
+  'Oct.',
+  'Nov.',
+  'Déc.',
+];
+
+/// Nom abrégé d'un mois (1 à 12) pour les en-têtes de colonnes étroites.
+String libelleMoisCourt(int mois) {
+  if (mois < 1 || mois > 12) {
+    throw ArgumentError.value(mois, 'mois', 'doit être entre 1 et 12');
+  }
+  return _nomsMoisCourts[mois - 1];
+}
+
 String libelleTrimestre(int trimestre) => 'Trimestre $trimestre';
 
 /// Propose le libellé de la prochaine année scolaire.

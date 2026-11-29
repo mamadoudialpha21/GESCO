@@ -6,6 +6,8 @@ library;
 
 import 'dart:typed_data';
 
+import '../domain/calendrier.dart' show MethodeCalcul;
+
 /// Nature du bulletin.
 enum TypeBulletin {
   mensuel('Bulletin du mois de'),
@@ -17,11 +19,44 @@ enum TypeBulletin {
   final String prefixe;
 }
 
+/// Texte imprimé à la place d'une note absente : « ABS » (absent) ou « DISP »
+/// (dispensé). Une note simplement non saisie reste vide : jamais « 0 ».
+const String statutAbsent = 'ABS';
+const String statutDispense = 'DISP';
+
+/// Note d'une colonne de détail (un mois, une composition, un semestre...).
+class CelluleNote {
+  const CelluleNote({this.note, this.statut = ''});
+
+  /// Note sur 20 en centièmes, ou null.
+  final int? note;
+
+  /// [statutAbsent], [statutDispense] ou chaîne vide.
+  final String statut;
+}
+
+/// Une colonne de détail du bulletin « Modèle Guinée » (semestre, annuel) :
+/// son titre et, au pied, la moyenne et le rang de l'élève sur cette colonne.
+class ColonneBulletin {
+  const ColonneBulletin({
+    required this.titre,
+    this.moyenne,
+    this.rang,
+  });
+
+  /// « Octobre », « Compo 1 », « Semestre 1 »...
+  final String titre;
+  final int? moyenne;
+  final int? rang;
+}
+
 /// Une matière du bulletin.
 class LigneBulletin {
   const LigneBulletin({
     required this.matiere,
     required this.coefficient,
+    this.statut = '',
+    this.detail = const [],
     this.note,
     this.rang,
     this.moyenneClasse,
@@ -36,6 +71,14 @@ class LigneBulletin {
 
   /// Coefficient en centièmes (400 = coefficient 4).
   final int coefficient;
+
+  /// [statutAbsent] ou [statutDispense] quand l'élève n'a pas de note parce
+  /// qu'il était absent ou dispensé ; vide sinon.
+  final String statut;
+
+  /// Notes de la matière dans chacune des [Bulletin.colonnes] (même ordre) ;
+  /// vide pour les bulletins sans détail (mensuel, composition).
+  final List<CelluleNote> detail;
 
   /// Note sur 20 en centièmes (1450 = 14,50), null si l'élève n'a pas de note.
   final int? note;
@@ -110,6 +153,17 @@ class Bulletin {
     this.periodes = const [],
     this.recapitulatifFinal = 'Année',
     this.dateEdition,
+    this.ministere = '',
+    this.ire = '',
+    this.depDce = '',
+    this.ville = '',
+    this.drapeau,
+    this.titreSignataire = 'Le Directeur Général',
+    this.couleurTableau = '#C2258F',
+    this.ponderee = true,
+    this.colonnes = const [],
+    this.numeroPeriode,
+    this.methode = MethodeCalcul.moyenneDesMois,
   });
 
   final TypeBulletin type;
@@ -184,6 +238,34 @@ class Bulletin {
   /// Date d'édition imprimée en pied de page ; l'heure du jour si null.
   final DateTime? dateEdition;
 
+  // Établissement : en-tête et pied du « Modèle Guinée ».
+  final String ministere;
+  final String ire;
+  final String depDce;
+  final String ville;
+
+  /// Image du drapeau ; le drapeau de la Guinée dessiné est utilisé si null.
+  final Uint8List? drapeau;
+  final String titreSignataire;
+
+  /// Couleur de l'en-tête du tableau, au format #RRGGBB.
+  final String couleurTableau;
+
+  /// Faux : les coefficients sont ignorés dans le calcul (moyenne simple) ;
+  /// le tableau les affiche alors tous à 1.
+  final bool ponderee;
+
+  /// Colonnes de détail du « Modèle Guinée » : les mois d'un semestre, les
+  /// périodes d'une année. Vide pour un bulletin mensuel ou de composition.
+  final List<ColonneBulletin> colonnes;
+
+  /// Numéro de la période (composition 1, semestre 2...) pour un bulletin
+  /// périodique ; null sinon.
+  final int? numeroPeriode;
+
+  /// Méthode de calcul du cycle de la classe (donne le titre du bulletin).
+  final MethodeCalcul methode;
+
   String get nomComplet => '${eleveNom.toUpperCase()} $elevePrenom';
 
   /// « Né(e) le 05/03/2011 à Conakry », ou chaîne vide.
@@ -215,4 +297,26 @@ class Bulletin {
     };
     return texte.toUpperCase();
   }
+
+  /// Titre du bulletin « Modèle Guinée » : « BULLETIN DE NOTES MENSUEL »,
+  /// « BULLETIN DE COMPOSITION n° 1 », « BULLETIN DU SEMESTRE 2 »,
+  /// « BULLETIN ANNUEL ».
+  String get titreGuinee {
+    switch (type) {
+      case TypeBulletin.mensuel:
+        return 'BULLETIN DE NOTES MENSUEL';
+      case TypeBulletin.annuel:
+        return 'BULLETIN ANNUEL';
+      case TypeBulletin.periodique:
+        final n = numeroPeriode;
+        if (methode == MethodeCalcul.compositions && n != null) {
+          return 'BULLETIN DE COMPOSITION n° $n';
+        }
+        if (methode == MethodeCalcul.semestresCompo && n != null) {
+          return 'BULLETIN DU SEMESTRE $n';
+        }
+        return titre;
+    }
+  }
 }
+

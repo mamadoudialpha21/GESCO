@@ -37,6 +37,7 @@ class StyleBulletin {
     this.ornement = OrnementEntete.filet,
     this.enteteTableauPlein = true,
     this.serif = false,
+    this.modeleGuinee = false,
   });
 
   /// Identifiant stable (enregistré dans les préférences).
@@ -66,7 +67,27 @@ class StyleBulletin {
   /// Police à empattements pour les titres et le texte.
   final bool serif;
 
-  /// Classique bleu : le style par défaut.
+  /// Bulletin à la mise en page du modèle guinéen (voir `pdf_bulletin_guinee`).
+  /// Les autres documents (classements, fiches de notes) n'en retiennent que
+  /// les couleurs.
+  final bool modeleGuinee;
+
+  /// « Modèle Guinée » : le style par défaut. Magenta, gris et drapeau.
+  static const modeleGuineeStyle = StyleBulletin(
+    id: 'modele_guinee',
+    nom: 'Modèle Guinée',
+    description: 'Bulletin officiel guinéen : en-tête de la République, tableau magenta.',
+    principale: PdfColor.fromInt(0xFFC2258F),
+    claire: PdfColor.fromInt(0xFFFBE9F4),
+    accent: PdfColor.fromInt(0xFF595959),
+    texte: PdfColor.fromInt(0xFF000000),
+    discret: PdfColor.fromInt(0xFF595959),
+    bordure: PdfColor.fromInt(0xFF8C8C8C),
+    ornement: OrnementEntete.tricolore,
+    modeleGuinee: true,
+  );
+
+  /// Classique bleu : l'ancien style par défaut, toujours proposé.
   static const classiqueBleu = StyleBulletin(
     id: 'classique_bleu',
     nom: 'Classique bleu',
@@ -154,6 +175,7 @@ class StyleBulletin {
 
   /// Tous les styles proposés, dans l'ordre d'affichage.
   static const tous = <StyleBulletin>[
+    modeleGuineeStyle,
     classiqueBleu,
     couleursGuineennes,
     elegantRose,
@@ -164,9 +186,13 @@ class StyleBulletin {
     violet,
   ];
 
-  /// Le style portant cet identifiant, ou le style classique si inconnu.
+  /// Le style par défaut : le « Modèle Guinée ».
+  static const StyleBulletin parDefaut = modeleGuineeStyle;
+
+  /// Le style portant cet identifiant, ou le « Modèle Guinée » si inconnu ou
+  /// jamais choisi.
   static StyleBulletin parId(String? id) =>
-      tous.firstWhere((s) => s.id == id, orElse: () => classiqueBleu);
+      tous.firstWhere((s) => s.id == id, orElse: () => parDefaut);
 }
 
 /// Les trois couleurs du drapeau de la Guinée.
