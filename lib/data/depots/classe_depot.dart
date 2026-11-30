@@ -24,14 +24,23 @@ class ClasseDepot {
         profPrincipalId: l['prof_principal_id'] as int?,
         niveauCode: l['niveau_code'] as int?,
         serie: SerieLycee.depuisCode(l['serie'] as String?),
+        archivee: ((l['archivee'] as int?) ?? 0) == 1,
       );
 
   /// Classes d'une année avec leur nombre de matières et d'élèves.
-  Future<List<ClasseResume>> lister(int anneeId) async {
+  ///
+  /// Les classes **archivées** sont masquées dans l'année en cours (l'année
+  /// active) : elles ne figurent plus dans les listes de travail (inscriptions,
+  /// saisie, résultats, bulletins...) mais gardent toutes leurs données. Elles
+  /// restent visibles dans les anciennes années (années non actives). Avec
+  /// [inclureArchivees] vrai, toutes les classes sont données (écran de
+  /// gestion des classes) ; avec faux, jamais les archivées.
+  Future<List<ClasseResume>> lister(int anneeId, {bool? inclureArchivees}) async {
+    final avecArchivees = inclureArchivees ?? !(await _anneeActive(_db, anneeId));
     final lignes = await _db.rawQuery(
       '''
       SELECT c.id, c.annee_id, c.niveau, c.niveau_code, c.serie, c.nom, c.capacite,
-        c.prof_principal_id,
+        c.prof_principal_id, c.archivee,
         (SELECT TRIM(ens.nom || ' ' || ens.prenom) FROM enseignant ens
           WHERE ens.id = c.prof_principal_id) AS prof_nom,
         (SELECT COUNT(*) FROM matiere_classe m WHERE m.classe_id = c.id)
@@ -47,7 +56,7 @@ class ClasseDepot {
           WHERE i.classe_id = c.id AND i.statut = 'inscrit' AND e.sexe = 'M')
           AS nb_garcons
       FROM classe c
-      WHERE c.annee_id = ?
+      WHERE c.annee_id = ?${avecArchivees ? '' : ' AND c.archivee = 0'}
       ORDER BY (c.niveau_code IS NULL),
         CASE WHEN c.niveau_code >= 14 THEN c.niveau_code - 100 ELSE c.niveau_code END,
         c.serie,
@@ -67,6 +76,47 @@ class ClasseDepot {
           profPrincipalNom: (l['prof_nom'] as String?) ?? '',
         ),
     ];
+  }
+
+  static Future<bool> _anneeActive(DatabaseExecutor db, int anneeId) async =>
+      await compter(
+        db,
+        'SELECT COUNT(*) FROM annee_scolaire WHERE id = ? AND active = 1',
+        [anneeId],
+      ) >
+      0;
+
+  /// Archive ([archivee] vrai) ou restaure (faux) une classe. Une classe
+  /// archivée disparaît des listes de travail de l'année en cours mais garde ses
+  /// élèves, ses matières, ses notes et ses résultats, et reste visible dans
+  /// les anciennes années. Rien n'est supprimé ; la restauration la remet dans
+  /// les listes. Une année archivée ne se modifie pas.
+  Future<void> archiver(int id, {bool archivee = true}) async {
+    controle.exiger(
+      Permission.classesGerer,
+      archivee ? 'archiver une classe' : 'restaurer une classe',
+    );
+    final lignes = await _db.rawQuery(
+      'SELECT c.nom, c.archivee, a.archivee AS annee_archivee '
+      'FROM classe c JOIN annee_scolaire a ON a.id = c.annee_id WHERE c.id = ?',
+      [id],
+    );
+    if (lignes.isEmpty) throw const ErreurGesco('Classe introuvable.');
+    final nom = lignes.first['nom'] as String;
+    if (((lignes.first['annee_archivee'] as int?) ?? 0) == 1) {
+      throw ErreurGesco(
+        'L\'année de la classe « $nom » est archivée : elle ne peut plus être '
+        'modifiée. Rouvrez l\'année d\'abord.',
+      );
+    }
+    if ((((lignes.first['archivee'] as int?) ?? 0) == 1) == archivee) return;
+    await _db.update(
+      'classe',
+      {'archivee': archivee ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    await controle.noter(archivee ? 'archivage' : 'restauration', 'classe', id: id, details: nom);
   }
 
   Future<Classe?> obtenir(int id) async {

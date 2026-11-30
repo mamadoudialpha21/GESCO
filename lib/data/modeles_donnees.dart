@@ -158,10 +158,16 @@ class Classe {
     this.profPrincipalId,
     this.niveauCode,
     this.serie,
+    this.archivee = false,
   });
 
   final int id;
   final int anneeId;
+
+  /// Classe archivée : elle n'apparaît plus dans les listes de travail de
+  /// l'année en cours (inscriptions, saisie, résultats) mais garde toutes ses
+  /// données ; elle reste visible dans les anciennes années. Se restaure.
+  final bool archivee;
 
   /// Niveau d'études écrit (« 10ème année », « Terminale »...). Peut être
   /// vide. Pour une classe rattachée au catalogue, c'est le nom du niveau.
@@ -234,6 +240,7 @@ class MatiereClasse {
     this.bareme = 20,
     this.facultative = false,
     this.enseignantId,
+    this.archivee = false,
     this.anciennes = const [],
   });
 
@@ -260,19 +267,31 @@ class MatiereClasse {
   /// Enseignant qui assure la matière, ou null.
   final int? enseignantId;
 
+  /// Matière archivée (valeur actuelle) : elle n'est plus attendue à partir
+  /// d'un mois, les mois d'avant la gardent. Se restaure. Voir [archiveeAu].
+  final bool archivee;
+
   MatiereCoef versCoef() => MatiereCoef(
         id: id,
         nom: nom,
         coefficient: coefficient,
         facultative: facultative,
+        archivee: archivee,
         anciennes: anciennes,
       );
 
   /// Coefficient en vigueur pour un mois scolaire.
   int coefficientAu(int mois) => versCoef().coefficientAu(mois);
 
+  /// Vrai si la matière est archivée (n'est plus attendue) pour un mois scolaire.
+  bool archiveeAu(int mois) => versCoef().archiveeAu(mois);
+
   /// Vrai si le coefficient (ou le caractère facultatif) change en cours d'année.
-  bool get coefficientAChange => anciennes.isNotEmpty;
+  bool get coefficientAChange => versCoef().historique.sansArchivage.aUnHistorique;
+
+  /// Anciennes valeurs du coefficient et du caractère facultatif seulement
+  /// (sans les archivages), de la plus ancienne à la plus récente.
+  List<VersionCoef> get anciennesCoefficients => versCoef().historique.sansArchivage.anciennes;
 }
 
 /// Fiche d'un élève. Les informations personnelles sont communes à toutes

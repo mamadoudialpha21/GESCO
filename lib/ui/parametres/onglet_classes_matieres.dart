@@ -21,9 +21,15 @@ class _Donnees {
     required this.matieres,
     required this.selection,
     this.enseignants = const [],
+    this.nbClassesArchivees = 0,
   });
 
+  /// Classes affichées (les classes archivées n'y sont que si le filtre les
+  /// demande).
   final List<ClasseResume> classes;
+
+  /// Nombre de classes archivées de l'année (affichées ou non).
+  final int nbClassesArchivees;
   final List<MatiereClasse> matieres;
   final int? selection;
 
@@ -46,8 +52,12 @@ class _Donnees {
     return null;
   }
 
+  /// Nombre de matières archivées de la classe sélectionnée.
+  int get nbMatieresArchivees => matieres.where((m) => m.archivee).length;
+
+  /// Somme des coefficients des matières non archivées.
   int get totalCoefficients =>
-      matieres.fold(0, (somme, m) => somme + m.coefficient);
+      matieres.where((m) => !m.archivee).fold(0, (somme, m) => somme + m.coefficient);
 }
 
 /// Classes de l'année affichée, et matières avec coefficients de chaque
@@ -64,6 +74,10 @@ class OngletClassesMatieres extends StatefulWidget {
 class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
   int? _classeId;
 
+  /// Filtres : afficher aussi les classes / les matières archivées.
+  bool _voirClassesArchivees = false;
+  bool _voirMatieresArchivees = false;
+
   EtatApp get _etat => widget.etat;
 
   Future<_Donnees> _charger() async {
@@ -71,7 +85,12 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
     if (anneeId == null) {
       return const _Donnees(classes: [], matieres: [], selection: null);
     }
-    final classes = await _etat.services.classes.lister(anneeId);
+    final toutes = await _etat.services.classes.lister(anneeId, inclureArchivees: true);
+    final classes = [
+      for (final c in toutes)
+        if (!c.classe.archivee || _voirClassesArchivees) c,
+    ];
+    final nbArchivees = toutes.where((c) => c.classe.archivee).length;
     int? selection;
     if (classes.any((c) => c.classe.id == _classeId)) {
       selection = _classeId;
@@ -89,6 +108,7 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
       matieres: matieres,
       selection: selection,
       enseignants: enseignants,
+      nbClassesArchivees: nbArchivees,
     );
   }
 
@@ -154,6 +174,34 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
     if (ok) _etat.donneesModifiees();
   }
 
+  Future<void> _archiverClasse(Classe classe) async {
+    final oui = await confirmer(
+      context,
+      titre: 'Archiver la classe',
+      message: 'Archiver la classe « ${classe.nom} » ? Elle disparaît des listes de '
+          'l\'année en cours (inscriptions, notes, résultats, bulletins). Ses élèves, '
+          'ses notes et ses résultats sont conservés, elle reste visible dans les '
+          'anciennes années et vous pourrez la restaurer à tout moment.',
+      libelleConfirmer: 'Archiver',
+    );
+    if (!oui || !mounted) return;
+    final ok = await executer(
+      context,
+      () => _etat.services.classes.archiver(classe.id),
+      succes: 'Classe « ${classe.nom} » archivée.',
+    );
+    if (ok) _etat.donneesModifiees();
+  }
+
+  Future<void> _restaurerClasse(Classe classe) async {
+    final ok = await executer(
+      context,
+      () => _etat.services.classes.archiver(classe.id, archivee: false),
+      succes: 'Classe « ${classe.nom} » restaurée.',
+    );
+    if (ok) _etat.donneesModifiees();
+  }
+
   Future<void> _supprimerClasse(Classe classe) async {
     final oui = await confirmer(
       context,
@@ -204,21 +252,27 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
     if (ok) _etat.donneesModifiees();
   }
 
-  Future<void> _modifierMatiere(MatiereClasse matiere, _Donnees donnees) async {
-    // Mois où un nouveau coefficient peut commencer : ceux qui suivent le dernier
-    // mois déjà noté ou verrouillé, parmi les mois de saisie de la classe.
+  /// Mois où un changement (coefficient, archivage) peut commencer : ceux qui
+  /// suivent le dernier mois déjà noté ou verrouillé, parmi les mois de saisie
+  /// de la classe. Vide quand tous les mois sont déjà notés ou verrouillés.
+  Future<List<int>> _moisProposes(MatiereClasse matiere, _Donnees donnees) async {
     final services = _etat.services;
     final libre = await services.matieres.premierMoisCoefficientModifiable(matiere.id);
     final classe = donnees.classeSelectionnee?.classe;
     final calendrier = classe == null
         ? Calendrier.defaut
         : await services.calendriers.lire(classe.anneeId, cycle: classe.cycle);
-    final moisProposes = libre == null
+    return libre == null
         ? <int>[]
         : [
             for (final m in calendrier.moisDeSaisie)
               if (moisScolaires.indexOf(m) >= moisScolaires.indexOf(libre)) m,
           ];
+  }
+
+  Future<void> _modifierMatiere(MatiereClasse matiere, _Donnees donnees) async {
+    final services = _etat.services;
+    final moisProposes = await _moisProposes(matiere, donnees);
     if (!mounted) return;
     final saisie = await showDialog<_SaisieMatiere>(
       context: context,
@@ -252,6 +306,42 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
     if (ok) _etat.donneesModifiees();
   }
 
+  Future<void> _archiverMatiere(MatiereClasse matiere, _Donnees donnees) async {
+    final moisProposes = await _moisProposes(matiere, donnees);
+    if (!mounted) return;
+    final saisie = await showDialog<_SaisieArchivage>(
+      context: context,
+      builder: (ctx) => _DialogueArchivageMatiere(matiere: matiere, moisProposes: moisProposes),
+    );
+    if (saisie == null || !mounted) return;
+    final debut = saisie.mois ?? moisProposes.first;
+    final ok = await executer(
+      context,
+      () => _etat.services.matieres.archiver(
+        matiere.id,
+        archivee: true,
+        aPartirDuMois: saisie.mois,
+      ),
+      succes: 'Matière « ${matiere.nom} » archivée à partir de '
+          '${libelleMois(debut).toLowerCase()}. Les mois précédents gardent ses notes.',
+    );
+    if (ok) _etat.donneesModifiees();
+  }
+
+  Future<void> _restaurerMatiere(MatiereClasse matiere, _Donnees donnees) async {
+    final moisProposes = await _moisProposes(matiere, donnees);
+    if (!mounted) return;
+    final ok = await executer(
+      context,
+      () => _etat.services.matieres.archiver(matiere.id, archivee: false),
+      succes: moisProposes.isEmpty
+          ? 'Matière « ${matiere.nom} » restaurée.'
+          : 'Matière « ${matiere.nom} » restaurée à partir de '
+              '${libelleMois(moisProposes.first).toLowerCase()}.',
+    );
+    if (ok) _etat.donneesModifiees();
+  }
+
   Future<void> _supprimerMatiere(MatiereClasse matiere) async {
     final oui = await confirmer(
       context,
@@ -269,13 +359,22 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
     if (ok) _etat.donneesModifiees();
   }
 
-  Future<void> _deplacer(List<MatiereClasse> liste, int index, int delta) async {
+  /// Échange deux matières voisines de la liste affichée [liste] ; [toutes] est
+  /// la liste complète de la classe (matières archivées masquées comprises).
+  Future<void> _deplacer(
+    List<MatiereClasse> liste,
+    int index,
+    int delta,
+    List<MatiereClasse> toutes,
+  ) async {
     final cible = index + delta;
     if (cible < 0 || cible >= liste.length) return;
-    final ids = [for (final m in liste) m.id];
-    final temporaire = ids[index];
-    ids[index] = ids[cible];
-    ids[cible] = temporaire;
+    final ids = [for (final m in toutes) m.id];
+    final a = ids.indexOf(liste[index].id);
+    final b = ids.indexOf(liste[cible].id);
+    final temporaire = ids[a];
+    ids[a] = ids[b];
+    ids[b] = temporaire;
     final ok = await executer(
       context,
       () => _etat.services.matieres.reordonner(liste[index].classeId, ids),
@@ -332,7 +431,7 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
       );
     }
     return Chargeur<_Donnees>(
-      cle: (_etat.anneeId, _etat.version, _classeId),
+      cle: (_etat.anneeId, _etat.version, _classeId, _voirClassesArchivees),
       charger: _charger,
       builder: (context, donnees) {
         return Row(
@@ -371,6 +470,19 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
             ],
           ),
         ),
+        if (donnees.nbClassesArchivees > 0 || _voirClassesArchivees)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(
+                key: const Key('filtre_classes_archivees'),
+                label: Text('Classes archivées (${donnees.nbClassesArchivees})'),
+                selected: _voirClassesArchivees,
+                onSelected: (v) => setState(() => _voirClassesArchivees = v),
+              ),
+            ),
+          ),
         Expanded(
           child: donnees.classes.isEmpty
               ? const MessageVide(
@@ -392,8 +504,11 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
                         child: ListTile(
                           selected: r.classe.id == donnees.selection,
                           title: Text(
-                            r.classe.nom,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            r.classe.archivee ? '${r.classe.nom} (archivée)' : r.classe.nom,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: r.classe.archivee ? CouleursGesco.gris : null,
+                            ),
                           ),
                           subtitle: Text(_sousTitreClasse(r)),
                           isThreeLine: true,
@@ -404,6 +519,8 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
                               if (action == 'modifier') {
                                 _modifierClasse(r.classe, donnees);
                               }
+                              if (action == 'archiver') _archiverClasse(r.classe);
+                              if (action == 'restaurer') _restaurerClasse(r.classe);
                               if (action == 'supprimer') _supprimerClasse(r.classe);
                             },
                             itemBuilder: (context) => [
@@ -412,6 +529,18 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
                                 enabled: gerer,
                                 child: const Text('Modifier'),
                               ),
+                              if (r.classe.archivee)
+                                PopupMenuItem(
+                                  value: 'restaurer',
+                                  enabled: gerer,
+                                  child: const Text('Restaurer'),
+                                )
+                              else
+                                PopupMenuItem(
+                                  value: 'archiver',
+                                  enabled: gerer,
+                                  child: const Text('Archiver'),
+                                ),
                               PopupMenuItem(
                                 value: 'supprimer',
                                 enabled: gerer,
@@ -453,11 +582,18 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
     final actuel = formaterCoefficient(m.coefficient);
     if (!m.coefficientAChange) return 'Coefficient $actuel';
     final avant = [
-      for (final v in m.anciennes)
+      for (final v in m.anciennesCoefficients)
         '${formaterCoefficient(v.coefficient)} jusqu\'en ${libelleMois(v.jusquAuMois).toLowerCase()}',
     ];
-    final dernier = libelleMois(m.anciennes.last.jusquAuMois).toLowerCase();
+    final dernier = libelleMois(m.anciennesCoefficients.last.jusquAuMois).toLowerCase();
     return 'Coefficient $actuel après $dernier (${avant.join(', ')})';
+  }
+
+  /// « Archivée à partir de décembre » : premier mois où la matière n'est plus
+  /// attendue.
+  String _texteArchivage(MatiereClasse m) {
+    final debut = moisScolaires.firstWhere(m.archiveeAu, orElse: () => moisScolaires.last);
+    return 'archivée à partir de ${libelleMois(debut).toLowerCase()}';
   }
 
   String _sousTitreMatiere(MatiereClasse m, _Donnees donnees) {
@@ -465,6 +601,7 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
       _texteCoefficient(m),
       'sur ${m.bareme}',
       if (m.facultative) 'facultative (hors moyenne générale)',
+      if (m.archivee) _texteArchivage(m),
       if (m.enseignantId != null && donnees.nomEnseignant(m.enseignantId).isNotEmpty)
         donnees.nomEnseignant(m.enseignantId),
     ];
@@ -479,7 +616,11 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
         icone: Icons.menu_book_outlined,
       );
     }
-    final matieres = donnees.matieres;
+    final toutes = donnees.matieres;
+    final matieres = [
+      for (final m in toutes)
+        if (!m.archivee || _voirMatieresArchivees) m,
+    ];
     final gerer = _etat.peut(Permission.classesGerer);
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -513,12 +654,27 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
             ),
           ],
         ),
+        if (donnees.nbMatieresArchivees > 0 || _voirMatieresArchivees) ...[
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              key: const Key('filtre_matieres_archivees'),
+              label: Text('Matières archivées (${donnees.nbMatieresArchivees})'),
+              selected: _voirMatieresArchivees,
+              onSelected: (v) => setState(() => _voirMatieresArchivees = v),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         if (matieres.isEmpty)
-          const SizedBox(
+          SizedBox(
             height: 220,
             child: MessageVide(
-              'Aucune matière dans cette classe.',
+              toutes.isEmpty
+                  ? 'Aucune matière dans cette classe.'
+                  : 'Toutes les matières de cette classe sont archivées.\n'
+                      'Affichez les matières archivées pour les voir ou les restaurer.',
               icone: Icons.menu_book_outlined,
             ),
           )
@@ -533,7 +689,7 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         InkWell(
-                          onTap: i == 0 ? null : () => _deplacer(matieres, i, -1),
+                          onTap: i == 0 ? null : () => _deplacer(matieres, i, -1, toutes),
                           child: Icon(
                             Icons.keyboard_arrow_up,
                             size: 20,
@@ -543,7 +699,7 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
                         InkWell(
                           onTap: i == matieres.length - 1
                               ? null
-                              : () => _deplacer(matieres, i, 1),
+                              : () => _deplacer(matieres, i, 1, toutes),
                           child: Icon(
                             Icons.keyboard_arrow_down,
                             size: 20,
@@ -554,7 +710,10 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
                         ),
                       ],
                     ),
-                    title: Text(matieres[i].nom),
+                    title: Text(
+                      matieres[i].nom,
+                      style: TextStyle(color: matieres[i].archivee ? CouleursGesco.gris : null),
+                    ),
                     subtitle: Text(_sousTitreMatiere(matieres[i], donnees)),
                     trailing: Wrap(
                       spacing: 4,
@@ -564,6 +723,18 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
                           onPressed: gerer ? () => _modifierMatiere(matieres[i], donnees) : null,
                           icon: const Icon(Icons.edit_outlined),
                         ),
+                        if (matieres[i].archivee)
+                          IconButton(
+                            tooltip: 'Restaurer',
+                            onPressed: gerer ? () => _restaurerMatiere(matieres[i], donnees) : null,
+                            icon: const Icon(Icons.unarchive_outlined),
+                          )
+                        else
+                          IconButton(
+                            tooltip: 'Archiver',
+                            onPressed: gerer ? () => _archiverMatiere(matieres[i], donnees) : null,
+                            icon: const Icon(Icons.archive_outlined),
+                          ),
                         IconButton(
                           tooltip: 'Supprimer',
                           onPressed: gerer ? () => _supprimerMatiere(matieres[i]) : null,
@@ -1086,6 +1257,81 @@ class _DialogueMatiereState extends State<_DialogueMatiere> {
           child: const Text('Annuler'),
         ),
         FilledButton(onPressed: _valider, child: const Text('Enregistrer')),
+      ],
+    );
+  }
+}
+
+class _SaisieArchivage {
+  const _SaisieArchivage(this.mois);
+
+  /// Mois choisi (numéro civil), ou null pour « dès que possible ».
+  final int? mois;
+}
+
+/// Archivage d'une matière à partir d'un mois.
+class _DialogueArchivageMatiere extends StatefulWidget {
+  const _DialogueArchivageMatiere({required this.matiere, required this.moisProposes});
+
+  final MatiereClasse matiere;
+
+  /// Mois proposés (ceux qui n'ont ni note ni verrou) ; vide si aucun.
+  final List<int> moisProposes;
+
+  @override
+  State<_DialogueArchivageMatiere> createState() => _DialogueArchivageMatiereState();
+}
+
+class _DialogueArchivageMatiereState extends State<_DialogueArchivageMatiere> {
+  int? _mois;
+
+  @override
+  Widget build(BuildContext context) {
+    final libre = widget.moisProposes.isEmpty;
+    return AlertDialog(
+      title: const Text('Archiver la matière'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'La matière « ${widget.matiere.nom} » ne sera plus attendue à partir du mois '
+              'choisi : plus de saisie, plus de moyenne, plus de mois incomplet. Les mois '
+              'précédents gardent ses notes, leurs moyennes, leurs classements et leurs '
+              'bulletins. Vous pourrez la restaurer.',
+            ),
+            const SizedBox(height: 12),
+            if (libre)
+              const Text(
+                'Tous les mois ont déjà des notes ou sont verrouillés : la matière ne peut '
+                'plus être archivée dans cette classe.',
+                key: Key('archivage_aucun_mois'),
+                style: TextStyle(color: CouleursGesco.rouge),
+              )
+            else
+              ChoixMoisCoefficient(
+                cle: const Key('archivage_a_partir_du_mois'),
+                etiquette: 'Archiver à partir de',
+                mois: widget.moisProposes,
+                valeur: _mois,
+                onChanged: (m) => setState(() => _mois = m),
+                libelleAuto: 'Dès que possible (${libelleMois(widget.moisProposes.first)})',
+                aide: 'Les mois déjà notés ou verrouillés ne sont pas proposés.',
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          onPressed: libre ? null : () => Navigator.of(context).pop(_SaisieArchivage(_mois)),
+          child: const Text('Archiver'),
+        ),
       ],
     );
   }

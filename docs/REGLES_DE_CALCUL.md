@@ -197,3 +197,59 @@ méthode « Ancienne méthode » (moyenne des mois) reste disponible par cycle.
     moyennes et rangs exportés sont ceux calculés par GESCO avec l'historique ; une
     autre base qui les recalculerait avec le seul coefficient actuel obtiendrait des
     valeurs différentes pour les mois passés.
+
+### Archivage des classes et des matières (base version 8)
+
+46. **Matière archivée à partir d'un mois** (Paramètres > Classes et matières, bouton
+    « Archiver » de la matière) : comme un changement de coefficient, l'archivage
+    commence à un mois choisi. À partir de ce mois, la matière n'est plus attendue :
+    plus de saisie dans la grille des notes, elle sort de la moyenne (comme une
+    matière facultative) et ne rend plus le mois **incomplet** (règle 7). Les mois
+    d'avant gardent la matière **avec ses notes** : leurs moyennes, leurs rangs et
+    leurs bulletins ne changent jamais. Aucune note n'est supprimée.
+47. **Un mois déjà noté ne s'archive pas.** Même protection que pour le coefficient
+    (règle 40) : si la matière a une note ou une évaluation un mois donné, ou si la
+    classe a verrouillé ce mois, ce mois garde la matière ; GESCO refuse un début qui
+    le toucherait (message en français, avec le premier mois possible). Sans mois
+    choisi, l'archivage commence « dès que possible ». Si tous les mois sont notés ou
+    verrouillés, la matière ne peut plus être archivée dans cette classe.
+48. **Restauration** : le bouton « Restaurer » remet la matière dans la moyenne à
+    partir d'un mois (le premier mois libre par défaut). Les mois archivés avant ce
+    mois le restent. L'archivage est indépendant du coefficient : archiver puis
+    restaurer ne modifie pas le coefficient, et un changement de coefficient garde
+    l'état d'archivage de chaque mois.
+49. **Bulletins** : la ligne d'une matière figure sur un bulletin tant que la matière
+    n'est pas archivée sur **toute** la période du bulletin. Une matière archivée en
+    décembre figure donc sur les bulletins d'octobre et de novembre, sur ceux du
+    semestre qui contient ces mois, mais plus sur celui de décembre. Archiver une
+    matière n'est pas un changement de coefficient : aucun astérisque (règle 42).
+50. Exemple (calculé à la main). Maths, Français, Anglais : coefficient 2 chacune.
+    Notes Maths 14 / 10 / 12, Français 16 / 12 / 14, Anglais 12 / 8 en octobre /
+    novembre / décembre. L'anglais est archivé à partir de décembre.
+    - Octobre : (14 × 2 + 16 × 2 + 12 × 2) ÷ 6 = 84 ÷ 6 = **14,00**
+    - Novembre : (10 × 2 + 12 × 2 + 8 × 2) ÷ 6 = 60 ÷ 6 = **10,00**
+    - Décembre (anglais plus attendu) : (12 × 2 + 14 × 2) ÷ 4 = 52 ÷ 4 = **13,00**
+
+    Les trois valeurs sont vérifiées par `test/app/bulletins_archivage_test.dart` ; le
+    cas de deux élèves dont le classement change avec l'archivage (octobre :
+    12,89 et 13,33 ; décembre : 13,71 et 12,57) est dans
+    `test/domain/historique_coefficients_test.dart` et
+    `test/data/archivage_depot_test.dart`.
+51. **Classe archivée** (menu « Actions » de la classe) : elle disparaît des listes de
+    travail de l'**année en cours** (inscriptions, saisie des notes, résultats,
+    bulletins, exports Excel, tableau de bord) ; ses élèves, ses matières, ses notes
+    et ses résultats sont conservés. Elle reste visible dans les **anciennes années**
+    (années non actives), et dans Paramètres > Classes et matières avec le filtre
+    « Classes archivées ». Une classe d'une année archivée ne peut pas être
+    archivée ni restaurée (l'année ne se modifie plus). La restauration la remet
+    dans les listes ; rien n'est recalculé.
+52. **Mise à jour de la base** : la version 8 ajoute une colonne `archivee` (0 par
+    défaut) aux tables `classe`, `matiere_classe` et `matiere_coefficient_historique`.
+    Toutes les lignes existantes valent 0 : rien n'est caché, aucune donnée n'est
+    modifiée. Une copie de précaution de la base est faite avant la mise à jour.
+53. ⚠ **Limites** : le format d'échange (version 1) n'indique pas qu'une matière ou
+    une classe est archivée ; le fichier d'échange contient toutes les classes, y
+    compris archivées, mais sans l'indicateur d'archivage. Une matière
+    « archivée à partir d'un mois futur » est cachée de la liste par défaut des
+    matières (son état courant est celui de juin) alors qu'elle reste attendue
+    jusque-là : le filtre « Matières archivées » la montre, avec son mois d'archivage.

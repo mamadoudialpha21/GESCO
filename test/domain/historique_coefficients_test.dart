@@ -21,7 +21,8 @@ void main() {
       const h = HistoriqueCoef(coefficient: 400);
       expect(h.aUnHistorique, isFalse);
       for (final mois in [10, 11, 12, 1, 2, 3, 4, 5, 6]) {
-        expect(h.auMois(mois), (coefficient: 400, facultative: false), reason: 'mois $mois');
+        expect(h.auMois(mois), (coefficient: 400, facultative: false, archivee: false),
+            reason: 'mois $mois');
       }
     });
 
@@ -89,6 +90,58 @@ void main() {
           throwsArgumentError);
       expect(() => const HistoriqueCoef(coefficient: 400).aPartirDuRang(-1, 100, false),
           throwsArgumentError);
+    });
+
+    test('archivage à partir d\'un mois : les mois d\'avant restent actifs', () {
+      final h = const HistoriqueCoef(coefficient: 400).archiveeAPartirDuRang(2, true);
+      expect(h.archivee, isTrue);
+      expect(h.anciennes, [const VersionCoef(jusquAuMois: 11, coefficient: 400)]);
+      expect(h.auMois(11).archivee, isFalse);
+      expect(h.auMois(12).archivee, isTrue);
+      expect(h.auMois(6).archivee, isTrue);
+      expect(h.auMois(12).coefficient, 400, reason: 'le coefficient ne change pas');
+      expect(h.archiveeSur([10, 11]), isFalse);
+      expect(h.archiveeSur([11, 12]), isFalse, reason: 'novembre est encore actif');
+      expect(h.archiveeSur([12, 1, 2]), isTrue);
+      expect(h.archiveeSur(const []), isFalse);
+    });
+
+    test('restaurer dès le mois d\'archivage efface l\'historique', () {
+      final h = const HistoriqueCoef(coefficient: 400)
+          .archiveeAPartirDuRang(2, true)
+          .archiveeAPartirDuRang(2, false);
+      expect(h.aUnHistorique, isFalse);
+      expect(h.archivee, isFalse);
+    });
+
+    test('restaurer plus tard garde les mois archivés entre les deux', () {
+      // Archivée dès décembre, restaurée dès mars : décembre à février restent archivés.
+      final h = const HistoriqueCoef(coefficient: 400)
+          .archiveeAPartirDuRang(2, true)
+          .archiveeAPartirDuRang(5, false);
+      expect([for (final m in [10, 11, 12, 1, 2, 3, 4, 5, 6]) h.auMois(m).archivee],
+          [false, false, true, true, true, false, false, false, false]);
+    });
+
+    test('un changement de coefficient garde l\'archivage de chaque mois', () {
+      // Archivée dès janvier ; le coefficient passe de 4 à 8 dès décembre :
+      // janvier à juin restent archivés, décembre n'est pas archivé.
+      final h = const HistoriqueCoef(coefficient: 400)
+          .archiveeAPartirDuRang(3, true)
+          .aPartirDuRang(2, 800, false);
+      expect(h.auMois(11), (coefficient: 400, facultative: false, archivee: false));
+      expect(h.auMois(12), (coefficient: 800, facultative: false, archivee: false));
+      expect(h.auMois(1), (coefficient: 800, facultative: false, archivee: true));
+      expect(h.auMois(6), (coefficient: 800, facultative: false, archivee: true));
+    });
+
+    test('l\'archivage n\'est pas un changement de coefficient', () {
+      final h = const HistoriqueCoef(coefficient: 400).archiveeAPartirDuRang(2, true);
+      expect(h.constantSur([10, 11, 12, 1]), isTrue);
+      expect(h.sansArchivage.aUnHistorique, isFalse);
+      final avecChangement = h.aPartirDuRang(5, 600, false);
+      expect(avecChangement.sansArchivage.anciennes,
+          [const VersionCoef(jusquAuMois: 2, coefficient: 400)]);
     });
 
     test('MatiereCoef lit la valeur du mois', () {
@@ -222,6 +275,68 @@ void main() {
           reason: 'l\'anglais comptait encore en octobre');
       expect(m.moisIncomplet(sansAnglaisEnOctobre, 12), isFalse,
           reason: 'l\'anglais est facultatif depuis décembre');
+    });
+  });
+
+  group('moteur : matière archivée à partir d\'un mois', () {
+    // Anglais (coefficient 2) est archivée à partir de décembre ; elle a pourtant
+    // des notes en décembre dans le jeu de données : elles ne comptent plus.
+    const anglaisArchiveeDesDecembre = MatiereCoef(
+      id: 3,
+      nom: 'Anglais',
+      coefficient: 200,
+      archivee: true,
+      anciennes: [VersionCoef(jusquAuMois: 11, coefficient: 200)],
+    );
+    const maths = MatiereCoef(id: 1, nom: 'Maths', coefficient: 400);
+    final m = MoteurResultats(
+      matieres: [maths, francais, anglaisArchiveeDesDecembre],
+      eleves: [a, b],
+    );
+
+    test('octobre et novembre : l\'anglais compte, les moyennes ne changent pas', () {
+      // A : (15x4 + 12x3 + 10x2) / 9 = 116 / 9 = 12,888... -> 12,89
+      // B : (10x4 + 16x3 + 16x2) / 9 = 120 / 9 = 13,333... -> 13,33
+      for (final mois in [10, 11]) {
+        expect(m.moyenneMois(a, mois), 1289, reason: 'A, mois $mois');
+        expect(m.moyenneMois(b, mois), 1333, reason: 'B, mois $mois');
+      }
+    });
+
+    test('décembre : l\'anglais n\'est plus attendu, il sort de la moyenne', () {
+      // A : (15x4 + 12x3) / (4 + 3) = 96 / 7 = 13,714... -> 13,71
+      // B : (10x4 + 16x3) / 7 = 88 / 7 = 12,571... -> 12,57
+      expect(m.moyenneMois(a, 12), 1371);
+      expect(m.moyenneMois(b, 12), 1257);
+    });
+
+    test('rangs : octobre inchangé (B devant A), décembre sans l\'anglais (A devant B)', () {
+      final octobre = {for (final r in m.resultats(const Portee.mois(10))) r.inscriptionId: r.rang};
+      final decembre = {for (final r in m.resultats(const Portee.mois(12))) r.inscriptionId: r.rang};
+      expect(octobre, {1: 2, 2: 1});
+      expect(decembre, {1: 1, 2: 2});
+    });
+
+    test('une matière archivée ne rend plus le mois incomplet', () {
+      final sansAnglais = eleve(3, {
+        1: {10: 1500, 12: 1500},
+        2: {10: 1200, 12: 1200},
+      });
+      final mo = MoteurResultats(
+        matieres: [maths, francais, anglaisArchiveeDesDecembre],
+        eleves: [sansAnglais],
+      );
+      expect(mo.moisIncomplet(sansAnglais, 10), isTrue,
+          reason: 'l\'anglais était encore attendu en octobre');
+      expect(mo.moisIncomplet(sansAnglais, 12), isFalse,
+          reason: 'l\'anglais est archivé depuis décembre');
+    });
+
+    test('contrôle : sans archivage, décembre garde l\'anglais', () {
+      const anglais = MatiereCoef(id: 3, nom: 'Anglais', coefficient: 200);
+      final mo = MoteurResultats(matieres: [maths, francais, anglais], eleves: [a, b]);
+      // A : (15x4 + 12x3 + 10x2) / 9 = 12,89
+      expect(mo.moyenneMois(a, 12), 1289);
     });
   });
 }

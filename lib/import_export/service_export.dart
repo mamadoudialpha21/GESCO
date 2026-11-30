@@ -210,8 +210,15 @@ class ServiceExport {
     );
   }
 
-  Future<List<ClasseResume>> _classes(int anneeId, int? classeId) async {
-    final toutes = await services.classes.lister(anneeId);
+  /// Classes à exporter. Les classes archivées de l'année en cours n'y sont pas,
+  /// sauf si [inclureArchivees] (échange complet : tous les élèves et toutes les
+  /// classes doivent y figurer).
+  Future<List<ClasseResume>> _classes(
+    int anneeId,
+    int? classeId, {
+    bool? inclureArchivees,
+  }) async {
+    final toutes = await services.classes.lister(anneeId, inclureArchivees: inclureArchivees);
     if (toutes.isEmpty) {
       throw const ErreurGesco('Aucune classe n\'existe pour cette année scolaire.');
     }
@@ -524,7 +531,7 @@ class ServiceExport {
   }) async {
     services.controle.exiger(Permission.importExport, 'exporter des données pour une autre base');
     final ctx = await _contexte(anneeId);
-    final classes = await _classes(anneeId, null);
+    final classes = await _classes(anneeId, null, inclureArchivees: true);
     final fiches = await services.eleves.fichesInscrits(anneeId);
     if (fiches.isEmpty) {
       throw const ErreurGesco('Aucun élève n\'est inscrit pour cette année scolaire.');

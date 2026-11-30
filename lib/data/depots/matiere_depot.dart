@@ -35,6 +35,7 @@ class MatiereDepot {
         bareme: (l['bareme'] as int?) ?? 20,
         facultative: ((l['facultative'] as int?) ?? 0) == 1,
         enseignantId: l['enseignant_id'] as int?,
+        archivee: ((l['archivee'] as int?) ?? 0) == 1,
         anciennes: anciennes,
       );
 
@@ -237,6 +238,44 @@ class MatiereDepot {
     }
   }
 
+  /// Archive ([archivee] vrai) ou restaure (faux) une matière à partir du mois
+  /// [aPartirDuMois] (numéro civil). Une matière archivée n'est plus attendue à
+  /// partir de ce mois : plus de saisie, plus de moyenne, plus de mois
+  /// « incomplet ». Les mois d'avant gardent la matière, avec ses notes : leurs
+  /// moyennes, classements et bulletins ne changent pas, et elle reste visible
+  /// dans les bulletins de ces mois. Sans [aPartirDuMois], l'archivage commence
+  /// au premier mois sans note ni évaluation pour la matière et non verrouillé.
+  /// Un mois déjà noté ou verrouillé est refusé. Aucune note n'est supprimée.
+  Future<void> archiver(int id, {bool archivee = true, int? aPartirDuMois}) async {
+    controle.exiger(
+      Permission.classesGerer,
+      archivee ? 'archiver une matière' : 'restaurer une matière',
+    );
+    if (aPartirDuMois != null && !moisScolaires.contains(aPartirDuMois)) {
+      throw const ErreurGesco('Mois invalide : choisissez un mois de l\'année scolaire.');
+    }
+    late String nom;
+    await _db.transaction<void>((txn) async {
+      final lignes = await txn.query('matiere_classe', where: 'id = ?', whereArgs: [id]);
+      if (lignes.isEmpty) throw const ErreurGesco('Matière introuvable.');
+      nom = lignes.first['nom'] as String;
+      final libre = await HistoriqueCoefficients.premierRangLibre(txn, id);
+      await HistoriqueCoefficients.appliquerArchivage(
+        txn,
+        id,
+        archivee: archivee,
+        rangDebut: aPartirDuMois == null ? libre : rangDuMois(aPartirDuMois),
+        nomMatiere: nom,
+      );
+    });
+    await controle.noter(
+      archivee ? 'archivage' : 'restauration',
+      'matiere',
+      id: id,
+      details: nom,
+    );
+  }
+
   /// Supprime une matière. Refusé si des notes y sont rattachées : on ne perd
   /// jamais de notes par accident.
   Future<void> supprimer(int id) async {
@@ -301,8 +340,9 @@ class MatiereDepot {
   }
 
   /// Copie dans [versClasseId] les matières de [depuisClasseId] qui n'y
-  /// existent pas encore (comparaison du nom sans tenir compte de la casse).
-  /// Retourne le nombre de matières ajoutées.
+  /// existent pas encore (comparaison du nom sans tenir compte de la casse,
+  /// archivées comprises). Les matières archivées de la source ne sont pas
+  /// copiées. Retourne le nombre de matières ajoutées.
   Future<int> copier({
     required int depuisClasseId,
     required int versClasseId,
@@ -335,6 +375,7 @@ class MatiereDepot {
       var copiees = 0;
       for (final s in sources) {
         final nom = s['nom'] as String;
+        if (((s['archivee'] as int?) ?? 0) == 1) continue;
         if (presentes.contains(nom.toLowerCase())) continue;
         await txn.insert('matiere_classe', {
           'classe_id': versClasseId,

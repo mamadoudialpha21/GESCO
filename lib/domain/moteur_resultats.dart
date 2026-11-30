@@ -119,10 +119,12 @@ class MoteurResultats {
   final Calendrier calendrier;
 
   /// Matières qui comptent dans la moyenne générale d'un mois : celles qui ne
-  /// sont pas facultatives **ce mois-là** (le caractère facultatif peut changer
-  /// en cours d'année, comme le coefficient).
+  /// sont ni facultatives ni archivées **ce mois-là** (le caractère facultatif,
+  /// l'archivage et le coefficient peuvent changer en cours d'année). Une matière
+  /// archivée à partir d'un mois n'y est plus attendue : elle ne rend pas le mois
+  /// « incomplet » ; les mois d'avant l'archivage ne changent pas.
   Iterable<MatiereCoef> _matieresComptees(int mois) =>
-      matieres.where((m) => !m.facultativeAu(mois));
+      matieres.where((m) => !m.facultativeAu(mois) && !m.archiveeAu(mois));
 
   /// Poids d'une matière dans la moyenne d'un mois : son coefficient **de ce
   /// mois**, ou 1 en moyenne simple (coefficients ignorés). Un coefficient

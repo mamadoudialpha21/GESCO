@@ -24,7 +24,7 @@ class HistoriqueCoefficients {
   /// matière, de la plus ancienne à la plus récente.
   static Future<Map<int, List<VersionCoef>>> lireClasse(DatabaseExecutor db, int classeId) async {
     final lignes = await db.rawQuery(
-      'SELECT h.matiere_id, h.jusqu_au_mois, h.coefficient, h.facultative '
+      'SELECT h.matiere_id, h.jusqu_au_mois, h.coefficient, h.facultative, h.archivee '
       'FROM matiere_coefficient_historique h '
       'JOIN matiere_classe m ON m.id = h.matiere_id '
       'WHERE m.classe_id = ?',
@@ -37,7 +37,7 @@ class HistoriqueCoefficients {
   static Future<List<VersionCoef>> lire(DatabaseExecutor db, int matiereId) async {
     final lignes = await db.query(
       'matiere_coefficient_historique',
-      columns: ['matiere_id', 'jusqu_au_mois', 'coefficient', 'facultative'],
+      columns: ['matiere_id', 'jusqu_au_mois', 'coefficient', 'facultative', 'archivee'],
       where: 'matiere_id = ?',
       whereArgs: [matiereId],
     );
@@ -51,6 +51,7 @@ class HistoriqueCoefficients {
             jusquAuMois: l['jusqu_au_mois'] as int,
             coefficient: l['coefficient'] as int,
             facultative: ((l['facultative'] as int?) ?? 0) == 1,
+            archivee: ((l['archivee'] as int?) ?? 0) == 1,
           ));
     }
     for (final versions in parMatiere.values) {
@@ -112,20 +113,57 @@ class HistoriqueCoefficients {
         'Choisissez ${libelleMois(moisScolaires[libre])} ou un mois suivant.',
       );
     }
+    final avant = await _lireMatiere(db, matiereId);
+    final apres = avant.aPartirDuRang(rangDebut, coefficient, facultative);
+    await ecrire(db, matiereId, apres);
+  }
+
+  /// Archive ([archivee] vrai) ou restaure (faux) la matière à partir du mois
+  /// de rang [rangDebut] (0 = octobre) : les mois d'avant gardent leur statut,
+  /// donc leurs moyennes, classements et bulletins ne changent pas. Refuse un
+  /// début qui toucherait un mois déjà noté ou verrouillé (la matière y est
+  /// encore attendue ou y a des notes).
+  static Future<void> appliquerArchivage(
+    DatabaseExecutor db,
+    int matiereId, {
+    required bool archivee,
+    required int rangDebut,
+    required String nomMatiere,
+  }) async {
+    final participe = archivee ? 'archivée' : 'restaurée';
+    final libre = await premierRangLibre(db, matiereId);
+    if (libre >= nbMois) {
+      throw ErreurGesco(
+        'La matière « $nomMatiere » ne peut plus être $participe dans cette classe : '
+        'tous les mois ont déjà des notes ou sont verrouillés.',
+      );
+    }
+    if (rangDebut < libre) {
+      throw ErreurGesco(
+        'La matière « $nomMatiere » ne peut pas être $participe à partir de '
+        '${libelleMois(moisScolaires[rangDebut])} : ${libelleMois(moisScolaires[libre - 1])} '
+        'a déjà des notes ou est verrouillé et garde son statut. '
+        'Choisissez ${libelleMois(moisScolaires[libre])} ou un mois suivant.',
+      );
+    }
+    final avant = await _lireMatiere(db, matiereId);
+    await ecrire(db, matiereId, avant.archiveeAPartirDuRang(rangDebut, archivee));
+  }
+
+  static Future<HistoriqueCoef> _lireMatiere(DatabaseExecutor db, int matiereId) async {
     final lignes = await db.query(
       'matiere_classe',
-      columns: ['coefficient', 'facultative'],
+      columns: ['coefficient', 'facultative', 'archivee'],
       where: 'id = ?',
       whereArgs: [matiereId],
     );
     if (lignes.isEmpty) throw const ErreurGesco('Matière introuvable.');
-    final avant = HistoriqueCoef(
+    return HistoriqueCoef(
       coefficient: lignes.first['coefficient'] as int,
       facultative: ((lignes.first['facultative'] as int?) ?? 0) == 1,
+      archivee: ((lignes.first['archivee'] as int?) ?? 0) == 1,
       anciennes: await lire(db, matiereId),
     );
-    final apres = avant.aPartirDuRang(rangDebut, coefficient, facultative);
-    await ecrire(db, matiereId, apres);
   }
 
   /// Enregistre l'historique complet d'une matière (valeur actuelle et valeurs
@@ -133,7 +171,11 @@ class HistoriqueCoefficients {
   static Future<void> ecrire(DatabaseExecutor db, int matiereId, HistoriqueCoef h) async {
     await db.update(
       'matiere_classe',
-      {'coefficient': h.coefficient, 'facultative': h.facultative ? 1 : 0},
+      {
+        'coefficient': h.coefficient,
+        'facultative': h.facultative ? 1 : 0,
+        'archivee': h.archivee ? 1 : 0,
+      },
       where: 'id = ?',
       whereArgs: [matiereId],
     );
@@ -148,6 +190,7 @@ class HistoriqueCoefficients {
         'jusqu_au_mois': v.jusquAuMois,
         'coefficient': v.coefficient,
         'facultative': v.facultative ? 1 : 0,
+        'archivee': v.archivee ? 1 : 0,
       });
     }
   }

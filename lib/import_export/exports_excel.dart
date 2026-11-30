@@ -152,7 +152,7 @@ FeuilleEcrite feuilleEleves(
 String _coefficientTexte(MatiereClasse m) {
   if (!m.coefficientAChange) return _decimal(m.coefficient);
   final anciennes = [
-    for (final v in m.anciennes)
+    for (final v in m.anciennesCoefficients)
       '${_decimal(v.coefficient)} jusqu\'en ${libelleMois(v.jusquAuMois).toLowerCase()}',
   ];
   return '${_decimal(m.coefficient)} ensuite (${anciennes.join(', ')})';

@@ -65,6 +65,10 @@ Précisions :
   n'est **pas** exporté : les `moyennes` exportées restent celles que GESCO a calculées,
   mois par mois, avec le coefficient en vigueur ; ne les recalculez pas avec le seul
   coefficient actuel.
+- L'**archivage** (règles 46 à 53 de `REGLES_DE_CALCUL.md`) n'est **pas** exporté :
+  toutes les classes sont dans le fichier, archivées comprises, et toutes les matières
+  aussi, sans indicateur d'archivage. Pour un mois où une matière était archivée, ses
+  `moyennes` exportées sont celles calculées par GESCO sans cette matière.
 - `moyennes_matieres` est facultative : décochée, la table existe mais est vide.
 - `methodes_calcul.methode` : `compositions` (maternelle, primaire),
   `semestres_compo` (collège, lycée) ou `moyenne_des_mois` (ancienne méthode).

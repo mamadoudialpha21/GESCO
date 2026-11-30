@@ -7,7 +7,8 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Migration de la version 6 vers la version 7 : table de l'historique des
-/// coefficients.
+/// coefficients (puis, ensuite, les migrations suivantes : voir
+/// `migration_v8_test.dart`).
 ///
 /// La base de départ est dans l'état de la version 6 telle que l'application l'a
 /// livrée avant ce lot : le schéma courant sans la table
@@ -91,10 +92,9 @@ void main() {
     }
   });
 
-  test('la base passe en version 7 : table créée vide, données intactes', () async {
+  test('la base est mise à jour (table des coefficients créée vide), données intactes', () async {
     final gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
-    expect(GescoDatabase.versionSchema, 7);
-    expect(await gdb.version(), 7);
+    expect(await gdb.version(), GescoDatabase.versionSchema);
     expect(await gdb.verifierIntegrite(), isEmpty);
     expect(await gdb.db.query('matiere_coefficient_historique'), isEmpty);
     expect((await gdb.db.query('classe')).single['nom'], '9e A');
@@ -112,7 +112,7 @@ void main() {
     final copies = Directory(p.join(dossier.path, 'sauvegardes'))
         .listSync()
         .whereType<File>()
-        .where((f) => p.basename(f.path).startsWith('avant-mise-a-jour_v6-vers-v7_'))
+        .where((f) => p.basename(f.path).startsWith('avant-mise-a-jour_v6-vers-v${GescoDatabase.versionSchema}_'))
         .toList();
     expect(copies, hasLength(1));
     final c = await databaseFactoryFfi.openDatabase(
@@ -164,14 +164,14 @@ void main() {
     expect((await MatiereDepot(gdb.db).lister(classeId)).single.anciennes, hasLength(1));
     await gdb.fermer();
     gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
-    expect(await gdb.version(), 7);
+    expect(await gdb.version(), GescoDatabase.versionSchema);
     final m = (await MatiereDepot(gdb.db).lister(classeId)).single;
     expect(m.coefficientAu(2), 200);
     expect(m.coefficientAu(3), 300);
     await gdb.fermer();
   });
 
-  test('une base déjà passée par le premier essai (v6 avec la table) passe en 7 sans rien perdre',
+  test('une base déjà passée par le premier essai (v6 avec la table) est mise à jour sans rien perdre',
       () async {
     // Cas d'une base créée par une version intermédiaire qui avait déjà la table
     // dans la version 6 : la table existe, avec un historique, et la base se
@@ -182,7 +182,7 @@ void main() {
     await gdb.fermer();
 
     gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
-    expect(await gdb.version(), 7);
+    expect(await gdb.version(), GescoDatabase.versionSchema);
     final m = (await MatiereDepot(gdb.db).lister(classeId)).single;
     expect(m.coefficient, 300);
     expect(m.coefficientAu(11), 200, reason: 'l\'historique existant est conservé');

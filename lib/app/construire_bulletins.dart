@@ -165,6 +165,14 @@ List<Bulletin> construireBulletins({
 
   final coefficients = {for (final m in calcul.matieres) m.id: coefficientDe(m)};
 
+  // Une matière archivée sur toute l'étendue du bulletin n'y figure plus ; si
+  // elle était encore active un des mois de l'étendue, elle y figure avec ses
+  // notes (les bulletins des mois d'avant l'archivage ne changent pas).
+  final matieresAffichees = [
+    for (final m in calcul.matieres)
+      if (!m.versCoef().historique.archiveeSur(moisEtendue)) m,
+  ];
+
   // Mois dont on lit les statuts ABS / DISP pour la colonne « NOTES ».
   final moisNotes = portee.moisChoisi ??
       (periodeChoisie != null && periodeChoisie.mois.length == 1 ? periodeChoisie.mois.first : null);
@@ -220,7 +228,7 @@ List<Bulletin> construireBulletins({
           lieuNaissance: fiche?.lieuNaissance ?? '',
           photo: fiche?.photo,
           lignes: [
-            for (final m in calcul.matieres)
+            for (final m in matieresAffichees)
               LigneBulletin(
                 matiere: m.nom,
                 coefficient: coefficients[m.id]!.coefficient,

@@ -61,10 +61,17 @@ class _PageInscriptionsState extends State<PageInscriptions> {
     final anneeId = _etat.anneeId;
     if (anneeId == null) return const _Donnees(classes: [], eleves: []);
     final classes = await _etat.services.classes.lister(anneeId);
-    final eleves = await _etat.services.eleves.lister(
+    final tous = await _etat.services.eleves.lister(
       anneeId,
       inclureArchives: _archives,
     );
+    // Les élèves d'une classe archivée disparaissent avec elle (ils reviennent à
+    // sa restauration) : la liste suit celle des classes.
+    final classesVisibles = {for (final c in classes) c.classe.id};
+    final eleves = [
+      for (final e in tous)
+        if (classesVisibles.contains(e.classeId)) e,
+    ];
     return _Donnees(classes: classes, eleves: eleves);
   }
 

@@ -294,11 +294,18 @@ class _VueSaisieState extends State<VueSaisie> {
       (p) => p == _periode,
       orElse: () => moisParDefaut(d.calendrier, (widget.maintenant ?? DateTime.now)()),
     );
+    // Les matières archivées pour tous les mois de la période n'y sont plus
+    // attendues : ni colonne ni saisie (les mois d'avant l'archivage les gardent).
+    final moisPeriode = d.calendrier.moisDe(periode.portee(d.calendrier));
+    final matieres = [
+      for (final m in d.matieres)
+        if (!m.versCoef().historique.archiveeSur(moisPeriode)) m,
+    ];
     final haut = _Selection(
       classes: d.classes,
       classeId: classe.classe.id,
       nbEleves: d.eleves.length,
-      nbMatieres: d.matieres.length,
+      nbMatieres: matieres.length,
       periodes: periodes,
       periode: periode,
       verrouille: d.moisVerrouilles.contains(periode.numero) && periode.saisissable,
@@ -312,10 +319,14 @@ class _VueSaisieState extends State<VueSaisie> {
     );
 
     Widget corps;
-    if (d.matieres.isEmpty) {
+    if (matieres.isEmpty) {
       corps = _Vide(
-        message: 'La classe ${classe.classe.nom} n\'a aucune matière. Ajoutez '
-            'ses matières et leurs coefficients dans les paramètres.',
+        message: d.matieres.isEmpty
+            ? 'La classe ${classe.classe.nom} n\'a aucune matière. Ajoutez '
+                'ses matières et leurs coefficients dans les paramètres.'
+            : 'Toutes les matières de la classe ${classe.classe.nom} sont archivées '
+                'pour cette période. Restaurez-les dans les paramètres pour saisir '
+                'des notes.',
         libelleBouton: 'Ouvrir les paramètres',
         icone: Icons.settings,
         onPressed: widget.allerAuxParametres,
@@ -333,7 +344,7 @@ class _VueSaisieState extends State<VueSaisie> {
         // Nouvelle grille à chaque rechargement des données.
         key: ObjectKey(d),
         enregistrer: _etat.services.notes.enregistrer,
-        matieres: d.matieres,
+        matieres: matieres,
         eleves: d.eleves,
         saisies: d.saisies,
         config: d.config,

@@ -107,6 +107,7 @@ class MatiereCoef {
     required this.nom,
     required this.coefficient,
     this.facultative = false,
+    this.archivee = false,
     this.anciennes = const [],
   }) : assert(coefficient > 0);
 
@@ -118,12 +119,17 @@ class MatiereCoef {
   /// comptent pas dans les moyennes générales.
   final bool facultative;
 
+  /// Matière archivée (valeur actuelle) : elle n'est plus attendue à partir
+  /// d'un mois ; les mois d'avant la gardent (voir [archiveeAu]).
+  final bool archivee;
+
   /// Valeurs en vigueur avant le dernier changement (voir [HistoriqueCoef]).
   final List<VersionCoef> anciennes;
 
   HistoriqueCoef get historique => HistoriqueCoef(
         coefficient: coefficient,
         facultative: facultative,
+        archivee: archivee,
         anciennes: anciennes,
       );
 
@@ -134,6 +140,11 @@ class MatiereCoef {
   /// Vrai si la matière est facultative pour un mois scolaire.
   bool facultativeAu(int mois) =>
       anciennes.isEmpty ? facultative : historique.auMois(mois).facultative;
+
+  /// Vrai si la matière est archivée pour un mois scolaire : elle n'y est plus
+  /// attendue (ni saisie, ni moyenne, ni mois incomplet).
+  bool archiveeAu(int mois) =>
+      anciennes.isEmpty ? archivee : historique.auMois(mois).archivee;
 }
 
 /// Toutes les données d'un élève nécessaires au calcul pour une classe.

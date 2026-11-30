@@ -93,7 +93,12 @@ class PageTableauDeBord extends StatelessWidget {
         }
         return _Resume(
           classes: classes,
-          eleves: await services.eleves.lister(anneeId),
+          // Les élèves d'une classe archivée ne sont pas comptés (ils reviennent
+          // avec elle à sa restauration).
+          eleves: [
+            for (final e in await services.eleves.lister(anneeId))
+              if (classes.any((c) => c.classe.id == e.classeId)) e,
+          ],
           nbNotes: nbNotes,
           synthese: synthese,
         );
