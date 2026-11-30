@@ -150,3 +150,50 @@ méthode « Ancienne méthode » (moyenne des mois) reste disponible par cycle.
     dans Paramètres > Cycles et programmes : une matière ajoutée au programme est
     ajoutée à toutes les classes concernées. Une matière qui a déjà des notes ou des
     évaluations n'est jamais retirée d'une classe automatiquement.
+
+### Coefficient modifié en cours d'année (base version 6)
+
+39. Le coefficient d'une matière, et son caractère facultatif, peuvent changer
+    **à partir d'un mois choisi** (Paramètres > Classes et matières, ou
+    Paramètres > Cycles et programmes). Chaque mois est calculé avec le
+    coefficient que la matière avait **ce mois-là** : moyenne du mois =
+    Σ(note × coefficient du mois) ÷ Σ(coefficients du mois) (règle 8). Une matière
+    devenue facultative à partir d'un mois sort de la moyenne à partir de ce mois.
+40. **Un mois déjà noté ne change jamais.** Si la matière a une note ou une
+    évaluation un mois donné, ou si la classe a verrouillé ce mois, ce mois garde
+    l'ancien coefficient : GESCO refuse un début de changement qui le toucherait
+    (message en français, avec le premier mois possible). Sans mois choisi, le
+    changement commence « dès que possible » : au mois qui suit le dernier mois
+    noté ou verrouillé, ou dès octobre si rien n'est noté. Si tous les mois sont
+    notés ou verrouillés, le coefficient ne peut plus changer dans cette classe.
+    Dans le programme d'un cycle, la même règle s'applique **classe par classe** ;
+    le résultat indique les classes où le changement a commencé plus tard que
+    demandé.
+41. Les moyennes de composition, de semestre et d'année sont calculées à partir des
+    moyennes mensuelles (règles 9, 10, 27, 31, 32), **chacune avec le coefficient de son
+    mois**. Le coefficient n'intervient pas dans la note d'une matière (règle 13).
+42. Bulletins et écrans : un **astérisque (*)** suit le coefficient d'une matière dont
+    le coefficient a changé pendant la période. Le coefficient affiché est celui du
+    dernier mois qui a des notes dans la période. Dans le « Modèle Guinée », la case
+    « points » de la ligne TOTAUX est alors laissée vide (Σ(note × coef) n'a pas de
+    sens avec des coefficients différents) et une note de bas de tableau l'explique.
+43. Exemple (calculé à la main). Maths : coefficient 2 jusqu'en novembre, 4 à partir de
+    décembre ; Français : coefficient 2. Notes Maths 14 / 10 / 12 et Français 16 / 12 / 14
+    en octobre / novembre / décembre.
+    - Octobre : (14 × 2 + 16 × 2) ÷ (2 + 2) = 60 ÷ 4 = **15,00**
+    - Novembre : (10 × 2 + 12 × 2) ÷ 4 = 44 ÷ 4 = **11,00**
+    - Décembre : (12 × 4 + 14 × 2) ÷ (4 + 2) = 76 ÷ 6 = 12,666… → **12,67**
+
+    Si le coefficient 4 s'appliquait aussi à octobre, octobre vaudrait
+    (14 × 4 + 16 × 2) ÷ 6 = 88 ÷ 6 = 14,67 : le bulletin d'octobre déjà remis aurait
+    changé. C'est ce que la règle 40 empêche. Ces trois valeurs sont vérifiées par
+    `test/app/bulletins_coefficient_historique_test.dart` ; le cas de deux élèves
+    dont le classement s'inverse est dans `test/domain/historique_coefficients_test.dart`.
+44. **Mise à jour de la base** : la version 6 ajoute la table
+    `matiere_coefficient_historique` ; aucune donnée existante n'est modifiée. Une
+    matière sans historique garde son coefficient toute l'année, comme avant.
+45. ⚠ **Limite** : le format d'échange (version 1, `ECHANGE_BASE_DE_DONNEES.md`) ne
+    contient que le coefficient **actuel** d'une matière, pas son historique. Les
+    moyennes et rangs exportés sont ceux calculés par GESCO avec l'historique ; une
+    autre base qui les recalculerait avec le seul coefficient actuel obtiendrait des
+    valeurs différentes pour les mois passés.

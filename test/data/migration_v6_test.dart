@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gesco/data/depots/etablissement_depot.dart';
+import 'package:gesco/data/depots/matiere_depot.dart';
 import 'package:gesco/data/erreurs.dart';
 import 'package:gesco/data/gesco_database.dart';
 import 'package:gesco/data/modeles_donnees.dart';
@@ -60,11 +61,32 @@ void main() {
       'niveau_code': 9,
       'nom': '9e A',
     });
-    await v5.insert('matiere_classe', {
+    final matiere = await v5.insert('matiere_classe', {
       'classe_id': classe,
       'nom': 'Mathématiques',
       'coefficient': 200,
       'ordre': 0,
+    });
+    // Une note d'octobre, saisie avant la migration.
+    final eleve = await v5.insert('eleve', {
+      'matricule': 'M001',
+      'nom': 'DIALLO',
+      'prenom': 'Aminata',
+      'sexe': 'F',
+    });
+    final inscription = await v5.insert('inscription', {
+      'eleve_id': eleve,
+      'classe_id': classe,
+      'annee_id': annee,
+      'date_inscription': '2025-10-01',
+    });
+    await v5.insert('note', {
+      'inscription_id': inscription,
+      'matiere_id': matiere,
+      'mois': 10,
+      'etat': 'saisie',
+      'valeur': 1475,
+      'modifie_le': '2025-10-02',
     });
     await v5.close();
   }
@@ -223,17 +245,86 @@ void main() {
     await gdb.fermer();
   });
 
+  group('historique des coefficients', () {
+    test('la table est créée vide : les matières gardent leur coefficient toute l\'année',
+        () async {
+      final gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
+      expect(await gdb.db.query('matiere_coefficient_historique'), isEmpty);
+      final classeId = (await gdb.db.query('classe')).single['id'] as int;
+      final m = (await MatiereDepot(gdb.db).lister(classeId)).single;
+      expect(m.coefficient, 200);
+      expect(m.anciennes, isEmpty);
+      for (final mois in [10, 11, 12, 1, 2, 3, 4, 5, 6]) {
+        expect(m.coefficientAu(mois), 200, reason: 'mois $mois');
+      }
+      await gdb.fermer();
+    });
+
+    test('base v5 avec une note d\'octobre : après migration, un changement à partir de '
+        'décembre garde octobre et novembre', () async {
+      final gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
+      final classeId = (await gdb.db.query('classe')).single['id'] as int;
+      final matiereId = (await gdb.db.query('matiere_classe')).single['id'] as int;
+      final depot = MatiereDepot(gdb.db);
+      // Octobre est déjà noté : l'ancien coefficient y reste.
+      expect(await depot.premierMoisCoefficientModifiable(matiereId), 11);
+      await depot.modifier(matiereId, coefficient: 300, aPartirDuMois: 12);
+      await gdb.fermer();
+
+      final rouvert = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
+      final m = (await MatiereDepot(rouvert.db).lister(classeId)).single;
+      expect(m.coefficient, 300);
+      expect([for (final mois in [10, 11, 12, 1, 6]) m.coefficientAu(mois)],
+          [200, 200, 300, 300, 300]);
+      expect((await rouvert.db.query('note')).single['valeur'], 1475,
+          reason: 'la note saisie avant la migration est intacte');
+      expect(await rouvert.verifierIntegrite(), isEmpty);
+      await rouvert.fermer();
+    });
+
+    test('l\'historique survit à un nouveau passage de la migration', () async {
+      final gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
+      final classeId = (await gdb.db.query('classe')).single['id'] as int;
+      final matiereId = (await gdb.db.query('matiere_classe')).single['id'] as int;
+      await MatiereDepot(gdb.db).modifier(matiereId, coefficient: 300, aPartirDuMois: 3);
+      await GescoDatabase.migrations[6]!(gdb.db);
+      final m = (await MatiereDepot(gdb.db).lister(classeId)).single;
+      expect(m.anciennes, hasLength(1));
+      expect(m.coefficientAu(2), 200);
+      expect(m.coefficientAu(3), 300);
+      await gdb.fermer();
+    });
+
+    test('un mois qui n\'est pas un mois scolaire est refusé par la base', () async {
+      final gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
+      final matiereId = (await gdb.db.query('matiere_classe')).single['id'] as int;
+      await expectLater(
+        gdb.db.insert('matiere_coefficient_historique', {
+          'matiere_id': matiereId,
+          'jusqu_au_mois': 7,
+          'coefficient': 100,
+          'facultative': 0,
+        }),
+        throwsA(anything),
+      );
+      await gdb.fermer();
+    });
+  });
+
   test('une base neuve a le même schéma qu\'une base migrée', () async {
     final neuve = await GescoDatabase.ouvrir(
       fabrique: databaseFactoryFfi,
       chemin: inMemoryDatabasePath,
     );
     final migree = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
-    Future<List<String>> colonnes(GescoDatabase g) async => [
-          for (final c in await g.db.rawQuery('PRAGMA table_info(etablissement)'))
+    Future<List<String>> colonnes(GescoDatabase g, String table) async => [
+          for (final c in await g.db.rawQuery('PRAGMA table_info($table)'))
             '${c['name']}:${c['type']}:${c['notnull']}:${c['dflt_value']}',
         ];
-    expect(await colonnes(migree), await colonnes(neuve));
+    expect(await colonnes(migree, 'etablissement'), await colonnes(neuve, 'etablissement'));
+    expect(await colonnes(migree, 'matiere_coefficient_historique'),
+        await colonnes(neuve, 'matiere_coefficient_historique'));
+    expect(await colonnes(neuve, 'matiere_coefficient_historique'), isNotEmpty);
     await neuve.fermer();
     await migree.fermer();
   });

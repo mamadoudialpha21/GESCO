@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 
 import 'arrondi.dart';
+import 'historique_coefficients.dart';
 
 /// État d'une cellule de note.
 ///
@@ -94,12 +95,19 @@ class Saisie {
 }
 
 /// Matière d'une classe avec son coefficient (en centièmes : 2,5 -> 250).
+///
+/// [coefficient] et [facultative] sont la valeur **actuelle** ; [anciennes]
+/// donne les valeurs en vigueur avant un changement en cours d'année. Les
+/// calculs lisent la valeur du mois concerné ([coefficientAu], [facultativeAu]),
+/// jamais la valeur actuelle directement : un mois déjà noté garde le
+/// coefficient avec lequel il a été calculé.
 class MatiereCoef {
   const MatiereCoef({
     required this.id,
     required this.nom,
     required this.coefficient,
     this.facultative = false,
+    this.anciennes = const [],
   }) : assert(coefficient > 0);
 
   final int id;
@@ -109,6 +117,23 @@ class MatiereCoef {
   /// Matière facultative : ses notes figurent sur les documents mais ne
   /// comptent pas dans les moyennes générales.
   final bool facultative;
+
+  /// Valeurs en vigueur avant le dernier changement (voir [HistoriqueCoef]).
+  final List<VersionCoef> anciennes;
+
+  HistoriqueCoef get historique => HistoriqueCoef(
+        coefficient: coefficient,
+        facultative: facultative,
+        anciennes: anciennes,
+      );
+
+  /// Coefficient (centièmes) en vigueur pour un mois scolaire.
+  int coefficientAu(int mois) =>
+      anciennes.isEmpty ? coefficient : historique.auMois(mois).coefficient;
+
+  /// Vrai si la matière est facultative pour un mois scolaire.
+  bool facultativeAu(int mois) =>
+      anciennes.isEmpty ? facultative : historique.auMois(mois).facultative;
 }
 
 /// Toutes les données d'un élève nécessaires au calcul pour une classe.

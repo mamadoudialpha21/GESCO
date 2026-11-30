@@ -60,6 +60,11 @@ Précisions :
 - `moyennes` contient une ligne par élève (partis et abandons compris, sans rang)
   et par étendue du calendrier de sa classe. `rang` tient compte des ex æquo
   (1, 1, 3). `incomplet` = 1 si des notes manquent.
+- `matieres.coefficient` est le coefficient **actuel** de la matière. Si ce coefficient
+  a changé en cours d'année (voir règles 39 à 45 de `REGLES_DE_CALCUL.md`), l'historique
+  n'est **pas** exporté : les `moyennes` exportées restent celles que GESCO a calculées,
+  mois par mois, avec le coefficient en vigueur ; ne les recalculez pas avec le seul
+  coefficient actuel.
 - `moyennes_matieres` est facultative : décochée, la table existe mais est vide.
 - `methodes_calcul.methode` : `compositions` (maternelle, primaire),
   `semestres_compo` (collège, lycée) ou `moyenne_des_mois` (ancienne méthode).

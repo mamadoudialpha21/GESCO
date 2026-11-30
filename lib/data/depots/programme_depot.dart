@@ -1,10 +1,14 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../domain/arrondi.dart' show formaterCoefficient;
+import '../../domain/historique_coefficients.dart';
 import '../../domain/niveaux.dart';
+import '../../domain/periodes.dart';
 import '../../domain/permissions.dart';
 import '../controle.dart';
 import '../erreurs.dart';
 import 'aides.dart';
+import 'historique_coefficients_depot.dart';
 
 /// Une matière du programme d'un cycle (ou d'une option du lycée) pour une
 /// année scolaire.
@@ -44,6 +48,7 @@ class ResultatProgramme {
     this.modifiees = 0,
     this.retirees = 0,
     this.conservees = const [],
+    this.decalees = const [],
   });
 
   /// Nombre de classes du cycle (ou de l'option) dans l'année.
@@ -63,6 +68,11 @@ class ResultatProgramme {
   /// nom) : un message par classe.
   final List<String> conservees;
 
+  /// Classes où le nouveau coefficient ne s'applique qu'à partir d'un mois plus
+  /// tardif que celui demandé (les mois d'avant ont déjà des notes ou sont
+  /// verrouillés et gardent l'ancien coefficient) : un message par classe.
+  final List<String> decalees;
+
   /// Texte à afficher après l'opération.
   String get resume {
     if (classesConcernees == 0) {
@@ -76,7 +86,8 @@ class ResultatProgramme {
     final base = morceaux.isEmpty
         ? 'Aucune classe à mettre à jour.'
         : 'Matière ${morceaux.join(', ')}.';
-    return conservees.isEmpty ? base : '$base ${conservees.join(' ')}';
+    final remarques = [...conservees, ...decalees];
+    return remarques.isEmpty ? base : '$base ${remarques.join(' ')}';
   }
 }
 
@@ -198,17 +209,30 @@ class ProgrammeDepot {
   /// concernées (là où elle porte encore son ancien nom). Les notes déjà saisies
   /// ne bougent pas ; le barème ne change pas dans une classe où des notes ou
   /// des évaluations existent.
+  ///
+  /// Un nouveau coefficient (ou caractère facultatif) s'applique dans chaque
+  /// classe à partir du mois [aPartirDuMois] (numéro civil), ou, sans ce
+  /// paramètre, dès le premier mois qui n'a encore ni note ni évaluation pour la
+  /// matière et n'est pas verrouillé dans la classe. Dans une classe où le mois
+  /// demandé est déjà noté ou verrouillé, le changement commence au premier
+  /// mois libre (les mois d'avant gardent l'ancien coefficient) ; le résultat
+  /// l'indique ([ResultatProgramme.decalees]). Le programme lui-même garde
+  /// toujours la nouvelle valeur : il sert aux classes créées ensuite.
   Future<ResultatProgramme> modifier(
     int id, {
     String? nom,
     int? coefficient,
     int? bareme,
     bool? facultative,
+    int? aPartirDuMois,
   }) async {
     controle.exiger(Permission.classesGerer, 'modifier le programme d\'un cycle');
     final nomValide = nom == null ? null : _nomValide(nom);
     if (coefficient != null) _verifierCoefficient(coefficient);
     if (bareme != null) _verifierBareme(bareme);
+    if (aPartirDuMois != null && !moisScolaires.contains(aPartirDuMois)) {
+      throw const ErreurGesco('Mois invalide : choisissez un mois de l\'année scolaire.');
+    }
     late ResultatProgramme resultat;
     late MatiereProgramme apres;
     await _db.transaction<void>((txn) async {
@@ -234,7 +258,12 @@ class ProgrammeDepot {
         whereArgs: [id],
       );
       apres = await _lire(txn, id);
-      resultat = await _propager(txn, apres, ancienNom: avant.nom);
+      resultat = await _propager(
+        txn,
+        apres,
+        ancienNom: avant.nom,
+        rangDemande: aPartirDuMois == null ? 0 : rangDuMois(aPartirDuMois),
+      );
     });
     await controle.noter('modification', 'programme', id: id, details: apres.nom);
     return resultat;
@@ -423,11 +452,13 @@ class ProgrammeDepot {
     DatabaseExecutor db,
     MatiereProgramme m, {
     String? ancienNom,
+    int rangDemande = 0,
   }) async {
     final classes = await _classesConcernees(db, m.anneeId, m.cycle, m.serie);
     var ajoutees = 0;
     var modifiees = 0;
     final conservees = <String>[];
+    final decalees = <String>[];
     for (final classe in classes) {
       final existante = await _matiereDeClasse(db, classe.id, ancienNom ?? m.nom);
       if (existante == null) {
@@ -453,10 +484,45 @@ class ProgrammeDepot {
         continue;
       }
       if (ancienNom == null) continue; // ajout : la matière existe déjà, rien à faire
-      final valeurs = <String, Object?>{
-        'coefficient': m.coefficient,
-        'facultative': m.facultative ? 1 : 0,
-      };
+      final valeurs = <String, Object?>{};
+      // Coefficient et caractère facultatif : valeur par mois. Les mois déjà
+      // notés ou verrouillés de la classe gardent l'ancienne valeur.
+      final actuelle = (await db.query(
+        'matiere_classe',
+        columns: ['coefficient', 'facultative'],
+        where: 'id = ?',
+        whereArgs: [existante],
+      ))
+          .first;
+      final coefActuel = actuelle['coefficient'] as int;
+      final facActuelle = ((actuelle['facultative'] as int?) ?? 0) == 1;
+      if (coefActuel != m.coefficient || facActuelle != m.facultative) {
+        final libre = await HistoriqueCoefficients.premierRangLibre(db, existante);
+        if (libre >= HistoriqueCoefficients.nbMois) {
+          conservees.add(
+            'Le coefficient de « ${m.nom} » reste ${formaterCoefficient(coefActuel)} dans la '
+            'classe ${classe.nom} : tous les mois y ont déjà des notes ou sont verrouillés.',
+          );
+        } else {
+          final debut = rangDemande > libre ? rangDemande : libre;
+          await HistoriqueCoefficients.appliquer(
+            db,
+            existante,
+            coefficient: m.coefficient,
+            facultative: m.facultative,
+            rangDebut: debut,
+            nomMatiere: m.nom,
+          );
+          if (debut > rangDemande) {
+            decalees.add(
+              'Dans la classe ${classe.nom}, le nouveau coefficient de « ${m.nom} » '
+              's\'applique à partir de ${libelleMois(moisScolaires[debut])} : '
+              'les mois jusqu\'à ${libelleMois(moisScolaires[debut - 1])} sont déjà notés '
+              'ou verrouillés et gardent l\'ancien coefficient.',
+            );
+          }
+        }
+      }
       if (ancienNom != m.nom) {
         final autre = await _matiereDeClasse(db, classe.id, m.nom);
         if (autre != null && autre != existante) {
@@ -485,7 +551,9 @@ class ProgrammeDepot {
           valeurs['bareme'] = m.bareme;
         }
       }
-      await db.update('matiere_classe', valeurs, where: 'id = ?', whereArgs: [existante]);
+      if (valeurs.isNotEmpty) {
+        await db.update('matiere_classe', valeurs, where: 'id = ?', whereArgs: [existante]);
+      }
       modifiees++;
     }
     return ResultatProgramme(
@@ -493,6 +561,7 @@ class ProgrammeDepot {
       ajoutees: ajoutees,
       modifiees: modifiees,
       conservees: conservees,
+      decalees: decalees,
     );
   }
 

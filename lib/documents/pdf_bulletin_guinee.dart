@@ -71,6 +71,20 @@ int coefficientEffectif(Bulletin b, LigneBulletin l) => b.ponderee ? l.coefficie
   return (coefficients: coefficients, points: divisionArrondie(produits, 100));
 }
 
+/// Texte de la note de bas de tableau quand un coefficient a changé pendant la
+/// période couverte par le bulletin.
+const String noteCoefficientVarie =
+    '* Le coefficient de cette matière a changé en cours de période : chaque mois a été '
+    'calculé avec le coefficient en vigueur ce mois-là ; le coefficient affiché est celui '
+    'du dernier mois noté.';
+
+/// Vrai si une matière comptée dans la moyenne a changé de coefficient pendant
+/// la période du bulletin. Le total des points (Σ note × coefficient) n'a alors
+/// plus de sens (la note de la période mélange plusieurs coefficients) : il
+/// n'est pas imprimé, pour ne jamais afficher un chiffre faux.
+bool coefficientsVarient(Bulletin b) =>
+    b.ponderee && b.lignes.any((l) => !l.facultative && l.coefficientVarie);
+
 /// Produit le PDF des bulletins « Modèle Guinée » : une page A4 par bulletin.
 Future<DocumentPdf> genererBulletinsGuinee(
   List<Bulletin> bulletins, {
@@ -430,8 +444,9 @@ class _PageGuinee {
   String _texteNote(int? note, String statut) =>
       note != null ? formaterCentiemes(note) : statut;
 
-  String _texteCoef(LigneBulletin l) =>
-      l.facultative ? '—' : formaterCoefficient(_coef(l));
+  String _texteCoef(LigneBulletin l) => l.facultative
+      ? '—'
+      : '${formaterCoefficient(_coef(l))}${b.ponderee && l.coefficientVarie ? '*' : ''}';
 
   pw.Widget _tableau() {
     if (b.lignes.isEmpty) {
@@ -440,7 +455,16 @@ class _PageGuinee {
         style: _st(10, italique: true, couleur: _grisTexte),
       );
     }
-    return _avecDetail ? _tableauDetail() : _tableauSimple();
+    final tableau = _avecDetail ? _tableauDetail() : _tableauSimple();
+    if (!coefficientsVarient(b)) return tableau;
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        tableau,
+        pw.SizedBox(height: 3),
+        pw.Text(noteCoefficientVarie, style: _st(7, italique: true, couleur: _grisTexte)),
+      ],
+    );
   }
 
   pw.TableBorder get _bordure => pw.TableBorder.all(color: _noir, width: 0.7);
@@ -511,7 +535,12 @@ class _PageGuinee {
               totaux.coefficients == 0 ? '' : formaterCoefficient(totaux.coefficients),
               style: gras,
             ),
-            _cellule(totaux.coefficients == 0 ? '' : formaterCentiemes(totaux.points), style: gras),
+            _cellule(
+              totaux.coefficients == 0 || coefficientsVarient(b)
+                  ? ''
+                  : formaterCentiemes(totaux.points),
+              style: gras,
+            ),
             _cellule('', style: corps),
           ],
         ),
@@ -522,6 +551,14 @@ class _PageGuinee {
   /// Tableau du bulletin de semestre et du bulletin annuel :
   /// N | MATIÈRES | COEF. | une colonne par mois ou par période | moyenne |
   /// APPRÉCIATION, puis les lignes TOTAUX, MOYENNE et RANG.
+  /// Titre d'une colonne de détail en majuscules : la précision entre
+  /// parenthèses passe à la ligne (« COMPO 1\n(JANV.) »).
+  static String _titreColonne(String titre) {
+    final t = titre.toUpperCase();
+    final i = t.indexOf('(');
+    return i > 0 ? '${t.substring(0, i).trim()}\n${t.substring(i)}' : t;
+  }
+
   pw.Widget _tableauDetail() {
     final n = b.colonnes.length;
     final taille = d.police - 1.5;
@@ -537,7 +574,20 @@ class _PageGuinee {
     } else {
       titreMoyenne = 'MOY.\n${b.periodeLibelle.toUpperCase()}';
     }
-    final largeurColonne = n <= 3 ? 44.0 : (n == 4 ? 38.0 : 35.0);
+    // Titres des colonnes sur deux lignes (« COMPO 1 » puis « (DÉCEMBRE) ») et
+    // largeur qui laisse chaque ligne entière : un mot ne doit jamais être
+    // coupé au milieu (« SEMESTR / E 1 »).
+    final titresColonnes = [for (final c in b.colonnes) _titreColonne(c.titre)];
+    var besoin = 0.0;
+    for (final t in titresColonnes) {
+      for (final ligne in t.split('\n')) {
+        final largeur = ligne.length * 5.6 + 8;
+        if (largeur > besoin) besoin = largeur;
+      }
+    }
+    final base = n <= 3 ? 44.0 : (n == 4 ? 38.0 : 35.0);
+    final plafond = n <= 3 ? 70.0 : (n == 4 ? 56.0 : 46.0);
+    final largeurColonne = besoin > plafond ? plafond : (besoin > base ? besoin : base);
 
     List<pw.Widget> ligneRecap(String titre, String Function(int?, int?) texte, {int? moyenne, int? rang}) => [
           _cellule('', style: corps),
@@ -565,7 +615,7 @@ class _PageGuinee {
             'N',
             'MATIÈRES',
             'COEF.',
-            for (final c in b.colonnes) c.titre.toUpperCase(),
+            ...titresColonnes,
             titreMoyenne,
             'APPRÉCIATION',
           ],
@@ -605,7 +655,12 @@ class _PageGuinee {
               style: gras,
             ),
             for (var k = 0; k < n; k++) _cellule('', style: corps),
-            _cellule(totaux.coefficients == 0 ? '' : formaterCentiemes(totaux.points), style: gras),
+            _cellule(
+              totaux.coefficients == 0 || coefficientsVarient(b)
+                  ? ''
+                  : formaterCentiemes(totaux.points),
+              style: gras,
+            ),
             _cellule('', style: corps),
           ],
         ),

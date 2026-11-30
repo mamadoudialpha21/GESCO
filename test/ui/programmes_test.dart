@@ -228,6 +228,87 @@ void main() {
     await fin(tester);
   });
 
+  testWidgets(
+      'coefficient modifié : le choix du mois n\'apparaît que si la valeur change, '
+      'les mois avant le mois choisi gardent l\'ancien coefficient', (tester) async {
+    await demarrer(tester, classes: {'CE1 A': (3, null)});
+    await attendre(tester, find.byKey(const Key('programme_vide')));
+    await ajouterMatiere(tester, 'Lecture', '2');
+    final id = (await programme(tester, Cycle.primaire)).single.id;
+    final choixMois = find.byKey(const Key('coefficient_a_partir_du_mois'));
+
+    await ouvrirDialogue(tester, 'modifier_programme_$id', 'programme_coefficient');
+    // Rien n'a changé : pas de choix de mois.
+    expect(choixMois, findsNothing);
+
+    // Le coefficient passe de 2 à 3 : le choix du mois apparaît.
+    await tester.enterText(find.byKey(const Key('programme_coefficient')), '3');
+    await tester.pump();
+    expect(choixMois, findsOneWidget);
+
+    // Revenir à 2 le fait disparaître (aucune modification, aucun mois à choisir).
+    await tester.enterText(find.byKey(const Key('programme_coefficient')), '2');
+    await tester.pump();
+    expect(choixMois, findsNothing);
+
+    await tester.enterText(find.byKey(const Key('programme_coefficient')), '3');
+    await tester.pump();
+    // Primaire : les mois proposés sont ceux des compositions (décembre, mars, juin).
+    await tester.tap(choixMois);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Décembre'), findsOneWidget);
+    expect(find.text('Mars'), findsOneWidget);
+    expect(find.text('Juin'), findsOneWidget);
+    expect(find.text('Octobre'), findsNothing, reason: 'pas de saisie mensuelle en primaire');
+    await tester.tap(find.text('Mars'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byKey(const Key('programme_enregistrer')));
+    await tester.pump();
+    await attendreAbsent(tester, find.byKey(const Key('programme_coefficient')));
+    await attendre(tester, find.text('Coefficient 3 · sur 20'));
+
+    // Valeur actuelle 3 ; jusqu'en février, la matière garde le coefficient 2.
+    final lecture = (await tester.runAsync(() async {
+      final classe = (await etat.services.classes.lister(annee)).single.classe;
+      return (await etat.services.matieres.lister(classe.id)).single;
+    }))!;
+    expect(lecture.coefficient, 300);
+    expect(lecture.coefficientAu(12), 200, reason: 'décembre : avant mars');
+    expect(lecture.coefficientAu(2), 200, reason: 'février : avant mars');
+    expect(lecture.coefficientAu(3), 300, reason: 'mars : à partir de mars');
+    expect(lecture.coefficientAu(6), 300, reason: 'juin');
+    await fin(tester);
+  });
+
+  testWidgets('un coefficient modifié sans choisir de mois s\'applique dès octobre quand rien n\'est noté',
+      (tester) async {
+    await demarrer(tester, classes: {'CE1 A': (3, null)});
+    await attendre(tester, find.byKey(const Key('programme_vide')));
+    await ajouterMatiere(tester, 'Lecture', '2');
+    final id = (await programme(tester, Cycle.primaire)).single.id;
+
+    await ouvrirDialogue(tester, 'modifier_programme_$id', 'programme_coefficient');
+    await tester.enterText(find.byKey(const Key('programme_coefficient')), '5');
+    await tester.pump();
+    expect(find.byKey(const Key('coefficient_a_partir_du_mois')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('programme_enregistrer')));
+    await tester.pump();
+    await attendreAbsent(tester, find.byKey(const Key('programme_coefficient')));
+    await attendre(tester, find.text('Coefficient 5 · sur 20'));
+
+    final lecture = (await tester.runAsync(() async {
+      final classe = (await etat.services.classes.lister(annee)).single.classe;
+      return (await etat.services.matieres.lister(classe.id)).single;
+    }))!;
+    expect(lecture.coefficient, 500);
+    expect(lecture.anciennes, isEmpty, reason: 'aucun mois noté : aucun historique');
+    expect(lecture.coefficientAu(12), 500);
+    await fin(tester);
+  });
+
   testWidgets('une saisie invalide est refusée dans la fenêtre', (tester) async {
     await demarrer(tester);
     await attendre(tester, find.byKey(const Key('programme_vide')));

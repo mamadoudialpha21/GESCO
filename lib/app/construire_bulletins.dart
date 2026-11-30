@@ -144,6 +144,27 @@ List<Bulletin> construireBulletins({
       },
   ];
 
+  // Coefficient de chaque matière pour cette étendue : celui du dernier mois qui
+  // a des données (un coefficient peut changer en cours d'année, chaque mois
+  // garde le sien), et un indicateur quand il a changé pendant l'étendue.
+  final moisEtendue = calendrier.moisDe(portee);
+  ({int coefficient, bool facultative, bool varie}) coefficientDe(MatiereClasse m) {
+    final avecDonnees = [
+      for (final mois in moisEtendue)
+        if (calcul.donnees.any((d) => d.saisie(m.id, mois) != null)) mois,
+    ];
+    final mois = avecDonnees.isEmpty ? moisEtendue : avecDonnees;
+    final h = m.versCoef().historique;
+    final v = h.auMois(mois.last);
+    return (
+      coefficient: v.coefficient,
+      facultative: v.facultative,
+      varie: !h.constantSur(mois),
+    );
+  }
+
+  final coefficients = {for (final m in calcul.matieres) m.id: coefficientDe(m)};
+
   // Mois dont on lit les statuts ABS / DISP pour la colonne « NOTES ».
   final moisNotes = portee.moisChoisi ??
       (periodeChoisie != null && periodeChoisie.mois.length == 1 ? periodeChoisie.mois.first : null);
@@ -202,7 +223,8 @@ List<Bulletin> construireBulletins({
             for (final m in calcul.matieres)
               LigneBulletin(
                 matiere: m.nom,
-                coefficient: m.coefficient,
+                coefficient: coefficients[m.id]!.coefficient,
+                coefficientVarie: coefficients[m.id]!.varie,
                 statut: parMatiere[m.id]![e.inscriptionId]?.note == null
                     ? statut(e.inscriptionId, m.id, moisNotes)
                     : '',
@@ -224,7 +246,7 @@ List<Bulletin> construireBulletins({
                   appreciationsMatieres[e.inscriptionId]?[m.id],
                   avisAuto?[m.id],
                 ),
-                facultative: m.facultative,
+                facultative: coefficients[m.id]!.facultative,
               ),
           ],
           moyenne: r.moyenne,

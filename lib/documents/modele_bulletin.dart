@@ -65,12 +65,20 @@ class LigneBulletin {
     this.appreciation = '',
     this.facultative = false,
     this.enseignant = '',
+    this.coefficientVarie = false,
   });
 
   final String matiere;
 
-  /// Coefficient en centièmes (400 = coefficient 4).
+  /// Coefficient en centièmes (400 = coefficient 4). Pour une étendue de
+  /// plusieurs mois, c'est celui du dernier mois noté ; voir [coefficientVarie].
   final int coefficient;
+
+  /// Vrai si le coefficient (ou le caractère facultatif) de la matière a changé
+  /// pendant les mois couverts par ce bulletin : chaque mois a alors été calculé
+  /// avec le coefficient en vigueur ce mois-là, et [coefficient] n'est que
+  /// celui du dernier mois noté.
+  final bool coefficientVarie;
 
   /// [statutAbsent] ou [statutDispense] quand l'élève n'a pas de note parce
   /// qu'il était absent ou dispensé ; vide sinon.

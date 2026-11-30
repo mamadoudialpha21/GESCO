@@ -146,6 +146,26 @@ FeuilleEcrite feuilleEleves(
 
 // ------------------------------------------------------------------- Notes
 
+/// Coefficient d'une matière pour l'en-tête d'une feuille : sa valeur, ou, quand
+/// il a changé en cours d'année, la valeur actuelle suivie des anciennes
+/// (« 3, puis 2 jusqu'en décembre »).
+String _coefficientTexte(MatiereClasse m) {
+  if (!m.coefficientAChange) return _decimal(m.coefficient);
+  final anciennes = [
+    for (final v in m.anciennes)
+      '${_decimal(v.coefficient)} jusqu\'en ${libelleMois(v.jusquAuMois).toLowerCase()}',
+  ];
+  return '${_decimal(m.coefficient)} ensuite (${anciennes.join(', ')})';
+}
+
+/// Coefficient affiché pour une étendue : celui du dernier mois de l'étendue,
+/// suivi d'un « * » s'il a changé pendant ces mois.
+String _coefficientPortee(MatiereClasse m, List<int> mois) {
+  if (mois.isEmpty || !m.coefficientAChange) return _decimal(m.coefficient);
+  final h = m.versCoef().historique;
+  return '${_decimal(h.auMois(mois.last).coefficient)}${h.constantSur(mois) ? '' : '*'}';
+}
+
 /// Notes d'une matière : une ligne par élève, une colonne par mois, puis la
 /// moyenne de chaque période, la moyenne annuelle et le rang dans la matière.
 FeuilleEcrite feuilleNotesMatiere(ContexteExport ctx, CalculClasse c, MatiereClasse m) {
@@ -153,7 +173,7 @@ FeuilleEcrite feuilleNotesMatiere(ContexteExport ctx, CalculClasse c, MatiereCla
   final lignes = _tete(
     ctx,
     'Notes de ${m.nom}',
-    detail: 'Classe ${_nomClasse(c)}  ·  coefficient ${_decimal(m.coefficient)}  ·  notes sur 20',
+    detail: 'Classe ${_nomClasse(c)}  ·  coefficient ${_coefficientTexte(m)}  ·  notes sur 20',
   )..add([
       _h('N°'),
       _h('Matricule'),
@@ -206,7 +226,8 @@ FeuilleEcrite feuilleNotesClasse(ContexteExport ctx, CalculClasse c, Portee port
       _h('Nom'),
       _h('Prénom'),
       for (final m in c.matieres)
-        _h('${m.nom}\ncoef. ${_decimal(m.coefficient)}${m.facultative ? ' (facultative)' : ''}'),
+        _h('${m.nom}\ncoef. ${_coefficientPortee(m, c.calendrier.moisDe(portee))}'
+            '${m.facultative ? ' (facultative)' : ''}'),
       _h('Moyenne'),
       _h('Rang'),
       _h('Mention'),

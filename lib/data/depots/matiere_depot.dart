@@ -1,10 +1,13 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../domain/historique_coefficients.dart';
+import '../../domain/periodes.dart';
 import '../../domain/permissions.dart';
 import '../controle.dart';
 import '../erreurs.dart';
 import '../modeles_donnees.dart';
 import 'aides.dart';
+import 'historique_coefficients_depot.dart';
 
 /// Matières et coefficients d'une classe.
 ///
@@ -19,7 +22,11 @@ class MatiereDepot {
 
   static const int coefficientMax = 9999;
 
-  static MatiereClasse _depuis(Map<String, Object?> l) => MatiereClasse(
+  static MatiereClasse _depuis(
+    Map<String, Object?> l, [
+    List<VersionCoef> anciennes = const [],
+  ]) =>
+      MatiereClasse(
         id: l['id'] as int,
         classeId: l['classe_id'] as int,
         nom: l['nom'] as String,
@@ -28,9 +35,11 @@ class MatiereDepot {
         bareme: (l['bareme'] as int?) ?? 20,
         facultative: ((l['facultative'] as int?) ?? 0) == 1,
         enseignantId: l['enseignant_id'] as int?,
+        anciennes: anciennes,
       );
 
-  /// Matières d'une classe, dans l'ordre d'affichage.
+  /// Matières d'une classe, dans l'ordre d'affichage, avec l'historique de
+  /// leur coefficient (valeurs en vigueur avant un changement en cours d'année).
   Future<List<MatiereClasse>> lister(int classeId) async {
     final lignes = await _db.query(
       'matiere_classe',
@@ -38,7 +47,17 @@ class MatiereDepot {
       whereArgs: [classeId],
       orderBy: 'ordre, id',
     );
-    return [for (final l in lignes) _depuis(l)];
+    final historique = await HistoriqueCoefficients.lireClasse(_db, classeId);
+    return [for (final l in lignes) _depuis(l, historique[l['id'] as int] ?? const [])];
+  }
+
+  /// Premier mois (numéro civil) où le coefficient de la matière peut
+  /// commencer à changer : le mois qui suit le dernier mois déjà noté (notes
+  /// ou évaluations) ou verrouillé. Octobre si rien n'est noté ; null si tous
+  /// les mois le sont (le coefficient ne peut plus changer dans cette classe).
+  Future<int?> premierMoisCoefficientModifiable(int matiereId) async {
+    final rang = await HistoriqueCoefficients.premierRangLibre(_db, matiereId);
+    return rang >= HistoriqueCoefficients.nbMois ? null : moisScolaires[rang];
   }
 
   /// Nombre de notes (mensuelles et d'évaluations, toutes périodes)
@@ -109,10 +128,16 @@ class MatiereDepot {
   }
 
   /// Modifie le nom, le coefficient, le barème, le caractère facultatif et/ou
-  /// l'enseignant. Les notes déjà saisies restent inchangées ; seules les
-  /// moyennes seront recalculées. Le barème ne peut plus changer dès qu'une
-  /// note existe (elle serait mal interprétée). [retirerEnseignant] enlève
-  /// l'enseignant actuel.
+  /// l'enseignant. Les notes déjà saisies restent inchangées. Le barème ne peut
+  /// plus changer dès qu'une note existe (elle serait mal interprétée).
+  /// [retirerEnseignant] enlève l'enseignant actuel.
+  ///
+  /// Un changement de coefficient (ou du caractère facultatif) s'applique à
+  /// partir du mois [aPartirDuMois] (numéro civil) : les mois d'avant gardent
+  /// l'ancien coefficient, donc leurs moyennes, classements et bulletins ne
+  /// changent pas. Sans [aPartirDuMois], il s'applique dès le premier mois qui
+  /// n'a ni note ni évaluation pour la matière et n'est pas verrouillé (octobre
+  /// si rien n'est noté). Un mois déjà noté ou verrouillé est refusé.
   Future<void> modifier(
     int id, {
     String? nom,
@@ -121,11 +146,15 @@ class MatiereDepot {
     bool? facultative,
     int? enseignantId,
     bool retirerEnseignant = false,
+    int? aPartirDuMois,
   }) async {
     controle.exiger(Permission.classesGerer, 'modifier une matière');
     final nomValide = nom == null ? null : _nomValide(nom);
     if (coefficient != null) _verifierCoefficient(coefficient);
     if (bareme != null) _verifierBareme(bareme);
+    if (aPartirDuMois != null && !moisScolaires.contains(aPartirDuMois)) {
+      throw const ErreurGesco('Mois invalide : choisissez un mois de l\'année scolaire.');
+    }
     var modifiee = false;
     await _db.transaction<void>((txn) async {
       final lignes = await txn.query(
@@ -156,22 +185,39 @@ class MatiereDepot {
       if (enseignantId != null) await _verifierEnseignant(txn, enseignantId);
       final valeurs = <String, Object?>{
         if (nomValide != null) 'nom': nomValide,
-        if (coefficient != null) 'coefficient': coefficient,
         if (bareme != null) 'bareme': bareme,
-        if (facultative != null) 'facultative': facultative ? 1 : 0,
       };
       if (enseignantId != null) {
         valeurs['enseignant_id'] = enseignantId;
       } else if (retirerEnseignant) {
         valeurs['enseignant_id'] = null;
       }
-      if (valeurs.isEmpty) return;
-      await txn.update(
-        'matiere_classe',
-        valeurs,
-        where: 'id = ?',
-        whereArgs: [id],
-      );
+      // Coefficient et caractère facultatif : valeur par mois (historique).
+      final coefActuel = lignes.first['coefficient'] as int;
+      final facActuelle = ((lignes.first['facultative'] as int?) ?? 0) == 1;
+      final coefNouveau = coefficient ?? coefActuel;
+      final facNouvelle = facultative ?? facActuelle;
+      final valeurChange = coefNouveau != coefActuel || facNouvelle != facActuelle;
+      if (valeurs.isEmpty && !valeurChange) return;
+      if (valeurChange) {
+        final libre = await HistoriqueCoefficients.premierRangLibre(txn, id);
+        await HistoriqueCoefficients.appliquer(
+          txn,
+          id,
+          coefficient: coefNouveau,
+          facultative: facNouvelle,
+          rangDebut: aPartirDuMois == null ? libre : rangDuMois(aPartirDuMois),
+          nomMatiere: nomValide ?? lignes.first['nom'] as String,
+        );
+      }
+      if (valeurs.isNotEmpty) {
+        await txn.update(
+          'matiere_classe',
+          valeurs,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
       modifiee = true;
     });
     if (modifiee) {

@@ -6,9 +6,11 @@ import '../../data/modeles_donnees.dart';
 import '../../domain/arrondi.dart';
 import '../../domain/calendrier.dart';
 import '../../domain/niveaux.dart';
+import '../../domain/periodes.dart';
 import '../../domain/permissions.dart';
 import '../commun/chargeur.dart';
 import '../commun/choix.dart';
+import '../commun/choix_mois_coefficient.dart';
 import '../commun/composants.dart';
 import '../commun/dialogues.dart';
 import '../theme.dart';
@@ -203,17 +205,36 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
   }
 
   Future<void> _modifierMatiere(MatiereClasse matiere, _Donnees donnees) async {
+    // Mois où un nouveau coefficient peut commencer : ceux qui suivent le dernier
+    // mois déjà noté ou verrouillé, parmi les mois de saisie de la classe.
+    final services = _etat.services;
+    final libre = await services.matieres.premierMoisCoefficientModifiable(matiere.id);
+    final classe = donnees.classeSelectionnee?.classe;
+    final calendrier = classe == null
+        ? Calendrier.defaut
+        : await services.calendriers.lire(classe.anneeId, cycle: classe.cycle);
+    final moisProposes = libre == null
+        ? <int>[]
+        : [
+            for (final m in calendrier.moisDeSaisie)
+              if (moisScolaires.indexOf(m) >= moisScolaires.indexOf(libre)) m,
+          ];
+    if (!mounted) return;
     final saisie = await showDialog<_SaisieMatiere>(
       context: context,
       builder: (ctx) => _DialogueMatiere(
         existante: matiere,
         enseignants: donnees.enseignants,
+        moisProposes: moisProposes,
       ),
     );
     if (saisie == null || !mounted) return;
+    final valeurChange = saisie.coefficient != matiere.coefficient ||
+        saisie.facultative != matiere.facultative;
+    final debut = saisie.aPartirDuMois ?? (moisProposes.isEmpty ? null : moisProposes.first);
     final ok = await executer(
       context,
-      () => _etat.services.matieres.modifier(
+      () => services.matieres.modifier(
         matiere.id,
         nom: saisie.nom,
         coefficient: saisie.coefficient,
@@ -221,8 +242,12 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
         facultative: saisie.facultative,
         enseignantId: saisie.enseignantId,
         retirerEnseignant: saisie.enseignantId == null,
+        aPartirDuMois: saisie.aPartirDuMois,
       ),
-      succes: 'Matière modifiée. Les moyennes seront recalculées.',
+      succes: valeurChange && debut != null
+          ? 'Matière modifiée. Le nouveau coefficient s\'applique à partir de '
+              '${libelleMois(debut).toLowerCase()} ; les mois précédents gardent l\'ancien.'
+          : 'Matière modifiée.',
     );
     if (ok) _etat.donneesModifiees();
   }
@@ -422,9 +447,22 @@ class _OngletClassesMatieresState extends State<OngletClassesMatieres> {
     return '${morceaux.join(' · ')}\n$ligne2';
   }
 
+  /// « Coefficient 3 », ou, quand il a changé en cours d'année,
+  /// « Coefficient 3 après décembre (2 jusqu'en décembre) ».
+  String _texteCoefficient(MatiereClasse m) {
+    final actuel = formaterCoefficient(m.coefficient);
+    if (!m.coefficientAChange) return 'Coefficient $actuel';
+    final avant = [
+      for (final v in m.anciennes)
+        '${formaterCoefficient(v.coefficient)} jusqu\'en ${libelleMois(v.jusquAuMois).toLowerCase()}',
+    ];
+    final dernier = libelleMois(m.anciennes.last.jusquAuMois).toLowerCase();
+    return 'Coefficient $actuel après $dernier (${avant.join(', ')})';
+  }
+
   String _sousTitreMatiere(MatiereClasse m, _Donnees donnees) {
     final morceaux = <String>[
-      'Coefficient ${formaterCoefficient(m.coefficient)}',
+      _texteCoefficient(m),
       'sur ${m.bareme}',
       if (m.facultative) 'facultative (hors moyenne générale)',
       if (m.enseignantId != null && donnees.nomEnseignant(m.enseignantId).isNotEmpty)
@@ -847,14 +885,19 @@ class _SaisieMatiere {
     this.coefficient,
     this.bareme,
     this.facultative,
-    this.enseignantId,
-  );
+    this.enseignantId, [
+    this.aPartirDuMois,
+  ]);
 
   final String nom;
   final int coefficient;
   final int bareme;
   final bool facultative;
   final int? enseignantId;
+
+  /// Mois (numéro civil) à partir duquel un nouveau coefficient s'applique ;
+  /// null = dès que possible.
+  final int? aPartirDuMois;
 }
 
 class _DialogueMatiere extends StatefulWidget {
@@ -862,10 +905,15 @@ class _DialogueMatiere extends StatefulWidget {
     this.existante,
     this.enseignants = const [],
     this.baremeInitial = 20,
+    this.moisProposes = const [],
   });
 
   final MatiereClasse? existante;
   final List<Enseignant> enseignants;
+
+  /// Mois où un nouveau coefficient peut commencer (modification d'une matière
+  /// existante) ; vide si tous les mois sont déjà notés ou verrouillés.
+  final List<int> moisProposes;
 
   /// Barème proposé pour une nouvelle matière.
   final int baremeInitial;
@@ -880,6 +928,7 @@ class _DialogueMatiereState extends State<_DialogueMatiere> {
   late final TextEditingController _bareme;
   bool _facultative = false;
   int? _enseignantId;
+  int? _aPartirDuMois;
   String? _erreurNom;
   String? _erreurCoefficient;
   String? _erreurBareme;
@@ -919,10 +968,47 @@ class _DialogueMatiereState extends State<_DialogueMatiere> {
           baremeValide ? null : 'Barème invalide (entier de 1 à 1000 ; ex. 10, 20, 40, 100).';
     });
     if (nom.isNotEmpty && coefficient != null && baremeValide) {
+      if (_valeurChange(coefficient) && widget.moisProposes.isEmpty) {
+        setState(() => _erreurCoefficient = 'Tous les mois ont déjà des notes ou sont verrouillés.');
+        return;
+      }
       Navigator.of(context).pop(
-        _SaisieMatiere(nom, coefficient, bareme, _facultative, _enseignantId),
+        _SaisieMatiere(
+          nom,
+          coefficient,
+          bareme,
+          _facultative,
+          _enseignantId,
+          _valeurChange(coefficient) ? _aPartirDuMois : null,
+        ),
       );
     }
+  }
+
+  /// Vrai si le coefficient ou le caractère facultatif d'une matière existante
+  /// est modifié : il faut alors dire à partir de quel mois.
+  bool _valeurChange(int? coefficient) {
+    final m = widget.existante;
+    if (m == null || coefficient == null) return false;
+    return coefficient != m.coefficient || _facultative != m.facultative;
+  }
+
+  Widget _choixMois() {
+    if (widget.moisProposes.isEmpty) {
+      return const Text(
+        'Tous les mois ont déjà des notes ou sont verrouillés : le coefficient et le '
+        'caractère facultatif ne peuvent plus changer dans cette classe.',
+        key: Key('coefficient_aucun_mois'),
+        style: TextStyle(color: CouleursGesco.rouge),
+      );
+    }
+    return ChoixMoisCoefficient(
+      mois: widget.moisProposes,
+      valeur: _aPartirDuMois,
+      libelleAuto: 'Dès que possible (${libelleMois(widget.moisProposes.first)})',
+      aide: 'Les mois déjà notés ou verrouillés gardent l\'ancien coefficient.',
+      onChanged: (m) => setState(() => _aPartirDuMois = m),
+    );
   }
 
   @override
@@ -951,6 +1037,7 @@ class _DialogueMatiereState extends State<_DialogueMatiere> {
                       decoration: champ('Coefficient', erreur: _erreurCoefficient),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -977,6 +1064,10 @@ class _DialogueMatiereState extends State<_DialogueMatiere> {
                 title: const Text('Matière facultative'),
                 subtitle: const Text('Ne compte pas dans la moyenne générale.'),
               ),
+              if (_valeurChange(analyserCoefficient(_coefficient.text))) ...[
+                const SizedBox(height: 8),
+                _choixMois(),
+              ],
               const SizedBox(height: 8),
               _ChoixEnseignant(
                 libelle: 'Enseignant',

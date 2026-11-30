@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../domain/historique_coefficients.dart';
 import '../domain/modeles.dart';
 import '../domain/niveaux.dart';
 
@@ -233,13 +234,22 @@ class MatiereClasse {
     this.bareme = 20,
     this.facultative = false,
     this.enseignantId,
+    this.anciennes = const [],
   });
 
   final int id;
   final int classeId;
   final String nom;
+
+  /// Coefficient actuel (le plus récent). Les mois d'avant un changement
+  /// gardent leur ancien coefficient : voir [anciennes].
   final int coefficient;
   final int ordre;
+
+  /// Valeurs (coefficient, facultative) en vigueur avant le dernier changement
+  /// en cours d'année, « jusqu'au mois M inclus ». Vide si le coefficient n'a
+  /// jamais changé en cours d'année.
+  final List<VersionCoef> anciennes;
 
   /// Note maximale de la matière (10, 20, 40, 100...).
   final int bareme;
@@ -255,7 +265,14 @@ class MatiereClasse {
         nom: nom,
         coefficient: coefficient,
         facultative: facultative,
+        anciennes: anciennes,
       );
+
+  /// Coefficient en vigueur pour un mois scolaire.
+  int coefficientAu(int mois) => versCoef().coefficientAu(mois);
+
+  /// Vrai si le coefficient (ou le caractère facultatif) change en cours d'année.
+  bool get coefficientAChange => anciennes.isNotEmpty;
 }
 
 /// Fiche d'un élève. Les informations personnelles sont communes à toutes

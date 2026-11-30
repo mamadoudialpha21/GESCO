@@ -189,7 +189,8 @@ class _PageBulletin {
     const gaucheTexte = pw.TextAlign.left;
     const gauche = pw.Alignment.centerLeft;
 
-    return pw.Table(
+    final varient = b.ponderee && b.lignes.any((l) => !l.facultative && l.coefficientVarie);
+    final tableau = pw.Table(
       border: o.bordureTableau,
       defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
       columnWidths: const {
@@ -221,7 +222,10 @@ class _PageBulletin {
                 rembourrage: d.rembourrage,
               ),
               o.cellule(
-                b.lignes[i].facultative ? '—' : formaterCoefficient(b.lignes[i].coefficient),
+                b.lignes[i].facultative
+                    ? '—'
+                    : '${formaterCoefficient(b.lignes[i].coefficient)}'
+                        '${b.ponderee && b.lignes[i].coefficientVarie ? '*' : ''}',
                 style: corps,
                 rembourrage: d.rembourrage,
               ),
@@ -244,6 +248,20 @@ class _PageBulletin {
               ),
             ],
           ),
+      ],
+    );
+    if (!varient) return tableau;
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        tableau,
+        pw.SizedBox(height: 3),
+        pw.Text(
+          '* Le coefficient de cette matière a changé en cours de période : chaque mois a été '
+          'calculé avec le coefficient en vigueur ce mois-là ; le coefficient affiché est celui '
+          'du dernier mois noté.',
+          style: o.st(7, couleur: s.discret, italique: true),
+        ),
       ],
     );
   }

@@ -189,6 +189,20 @@ class Calendrier {
           if (periodes.any((p) => p.mois.contains(m))) m,
       ];
 
+  /// Mois scolaires couverts par une étendue, dans l'ordre de l'année : le
+  /// mois lui-même, les mois d'une période, ou tous les mois de saisie pour
+  /// l'année.
+  List<int> moisDe(Portee portee) {
+    if (portee.estMois) return [portee.moisChoisi!];
+    if (portee.estPeriode) {
+      return [
+        for (final m in moisScolaires)
+          if (portee.periodeChoisie!.mois.contains(m)) m,
+      ];
+    }
+    return moisDeSaisie;
+  }
+
   /// Numéro de composition d'un mois (1, 2, 3), ou null si ce mois n'est pas
   /// une composition : décembre, mars et juin pour les compositions ; janvier
   /// et juin pour les semestres du collège et du lycée.

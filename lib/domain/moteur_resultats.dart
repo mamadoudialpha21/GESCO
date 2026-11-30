@@ -18,6 +18,9 @@
 /// - avec un calendrier « moyenne simple » ([Calendrier.ponderee] faux), les
 ///   coefficients sont ignorés : chaque matière notée compte pour 1 ;
 /// - les matières facultatives ne comptent pas dans les moyennes générales ;
+/// - le coefficient d'une matière (et son caractère facultatif) est celui du
+///   **mois concerné** : un changement en cours d'année ne modifie pas les
+///   mois déjà calculés (voir `historique_coefficients.dart`) ;
 /// - rang : classement par moyenne décroissante, ex æquo = même rang
 ///   (1, 1, 3 ...).
 library;
@@ -115,13 +118,17 @@ class MoteurResultats {
   final ConfigResultats config;
   final Calendrier calendrier;
 
-  /// Matières qui comptent dans les moyennes générales.
-  Iterable<MatiereCoef> get _matieresComptees =>
-      matieres.where((m) => !m.facultative);
+  /// Matières qui comptent dans la moyenne générale d'un mois : celles qui ne
+  /// sont pas facultatives **ce mois-là** (le caractère facultatif peut changer
+  /// en cours d'année, comme le coefficient).
+  Iterable<MatiereCoef> _matieresComptees(int mois) =>
+      matieres.where((m) => !m.facultativeAu(mois));
 
-  /// Poids d'une matière dans la moyenne : son coefficient, ou 1 en moyenne
-  /// simple (coefficients ignorés).
-  int _poids(MatiereCoef matiere) => calendrier.ponderee ? matiere.coefficient : 1;
+  /// Poids d'une matière dans la moyenne d'un mois : son coefficient **de ce
+  /// mois**, ou 1 en moyenne simple (coefficients ignorés). Un coefficient
+  /// modifié en cours d'année ne change donc jamais les mois déjà calculés.
+  int _poids(MatiereCoef matiere, int mois) =>
+      calendrier.ponderee ? matiere.coefficientAu(mois) : 1;
 
   // ---------------------------------------------------------------- Mois
 
@@ -141,11 +148,12 @@ class MoteurResultats {
     _verifierMois(mois);
     var somme = 0;
     var coefficients = 0;
-    for (final matiere in _matieresComptees) {
+    for (final matiere in _matieresComptees(mois)) {
       final valeur = _valeur(eleve, matiere.id, mois);
       if (valeur != null) {
-        somme += valeur * _poids(matiere);
-        coefficients += _poids(matiere);
+        final poids = _poids(matiere, mois);
+        somme += valeur * poids;
+        coefficients += poids;
       }
     }
     if (coefficients == 0) return null;
@@ -157,7 +165,7 @@ class MoteurResultats {
   /// « dispensé » n'est pas un manque.
   bool moisIncomplet(DonneesEleve eleve, int mois) {
     _verifierMois(mois);
-    for (final matiere in _matieresComptees) {
+    for (final matiere in _matieresComptees(mois)) {
       final saisie = eleve.saisie(matiere.id, mois);
       if (saisie == null) return true;
       if (saisie.etat == EtatNote.absent && !config.absenceEgaleZero) return true;
