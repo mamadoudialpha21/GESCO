@@ -195,7 +195,7 @@ class _PageBulletin {
       defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
       columnWidths: const {
         0: pw.FlexColumnWidth(3.4),
-        1: pw.FixedColumnWidth(30),
+        1: pw.FixedColumnWidth(38), // « Coef. » tient sur une ligne, avec l'astérisque
         2: pw.FixedColumnWidth(38),
         3: pw.FixedColumnWidth(40),
         4: pw.FixedColumnWidth(34),
