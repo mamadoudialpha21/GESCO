@@ -8,12 +8,13 @@ import 'package:gesco/data/modeles_donnees.dart';
 import 'package:gesco/documents/modele_bulletin.dart';
 import 'package:gesco/documents/pdf_bulletin.dart';
 import 'package:gesco/documents/pdf_bulletin_guinee.dart';
-import 'package:gesco/documents/polpdf.dart';
+import 'package:gesco/documents/polices_pdf.dart';
 import 'package:gesco/documents/styles_bulletin.dart';
 import 'package:gesco/domain/calendrier.dart';
 import 'package:gesco/domain/modeles.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../documents/exemples.dart' show polices;
 import '../documents/pdf_bulletin_test.dart' show verifierPdf;
 
 /// Bulletins quand le coefficient d'une matière change en cours d'année.
