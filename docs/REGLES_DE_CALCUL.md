@@ -151,7 +151,7 @@ méthode « Ancienne méthode » (moyenne des mois) reste disponible par cycle.
     ajoutée à toutes les classes concernées. Une matière qui a déjà des notes ou des
     évaluations n'est jamais retirée d'une classe automatiquement.
 
-### Coefficient modifié en cours d'année (base version 6)
+### Coefficient modifié en cours d'année (base version 7)
 
 39. Le coefficient d'une matière, et son caractère facultatif, peuvent changer
     **à partir d'un mois choisi** (Paramètres > Classes et matières, ou
@@ -189,7 +189,7 @@ méthode « Ancienne méthode » (moyenne des mois) reste disponible par cycle.
     changé. C'est ce que la règle 40 empêche. Ces trois valeurs sont vérifiées par
     `test/app/bulletins_coefficient_historique_test.dart` ; le cas de deux élèves
     dont le classement s'inverse est dans `test/domain/historique_coefficients_test.dart`.
-44. **Mise à jour de la base** : la version 6 ajoute la table
+44. **Mise à jour de la base** : la version 7 ajoute la table
     `matiere_coefficient_historique` ; aucune donnée existante n'est modifiée. Une
     matière sans historique garde son coefficient toute l'année, comme avant.
 45. ⚠ **Limite** : le format d'échange (version 1, `ECHANGE_BASE_DE_DONNEES.md`) ne

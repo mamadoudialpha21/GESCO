@@ -9,6 +9,7 @@ import 'schema_v3.dart';
 import 'schema_v4.dart';
 import 'schema_v5.dart';
 import 'schema_v6.dart';
+import 'schema_v7.dart';
 
 /// Accès à la base SQLite locale de GESCO.
 ///
@@ -21,7 +22,7 @@ class GescoDatabase {
 
   /// Version courante du schéma. À incrémenter à chaque changement, avec
   /// l'ajout de la migration correspondante dans [migrations].
-  static const int versionSchema = 6;
+  static const int versionSchema = 7;
 
   /// Début du nom des copies faites avant une mise à jour de la base.
   static const String prefixeAvantMiseAJour = 'avant-mise-a-jour_';
@@ -41,6 +42,7 @@ class GescoDatabase {
       await basculerCalendriersDOrigine(db);
     },
     6: appliquerMigrationV6,
+    7: appliquerMigrationV7,
   };
 
   static Future<void> _executerTout(Database db, List<String> instructions) async {

@@ -12,7 +12,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Migration de la version 5 vers la version 6 : champs de l'établissement du
 /// bulletin « Modèle Guinée » (ministère, IRE, DEP/DCE, ville, drapeau, titre
-/// du signataire, couleur du tableau).
+/// du signataire, couleur du tableau). La base de départ est en version 5 ; elle
+/// passe ensuite par les migrations suivantes (version 7 : historique des
+/// coefficients), voir aussi `migration_v7_test.dart`.
 void main() {
   sqfliteFfiInit();
 
@@ -101,10 +103,9 @@ void main() {
     if (dossier.existsSync()) await dossier.delete(recursive: true);
   });
 
-  test('la base passe en version 6, intacte', () async {
+  test('la base est mise à jour jusqu\'à la version courante, intacte', () async {
     final gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
-    expect(GescoDatabase.versionSchema, 6);
-    expect(await gdb.version(), 6);
+    expect(await gdb.version(), GescoDatabase.versionSchema);
     expect(await gdb.verifierIntegrite(), isEmpty);
     await gdb.fermer();
   });
@@ -115,7 +116,7 @@ void main() {
     final copies = Directory(p.join(dossier.path, 'sauvegardes'))
         .listSync()
         .whereType<File>()
-        .where((f) => p.basename(f.path).startsWith('avant-mise-a-jour_v5-vers-v6_'))
+        .where((f) => p.basename(f.path).startsWith('avant-mise-a-jour_v5-vers-v${GescoDatabase.versionSchema}_'))
         .toList();
     expect(copies, hasLength(1));
     final c = await databaseFactoryFfi.openDatabase(
@@ -240,12 +241,12 @@ void main() {
     expect((await EtablissementDepot(gdb.db).lire()).ire, 'KINDIA');
     await gdb.fermer();
     gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
-    expect(await gdb.version(), 6);
+    expect(await gdb.version(), GescoDatabase.versionSchema);
     expect((await EtablissementDepot(gdb.db).lire()).ire, 'KINDIA');
     await gdb.fermer();
   });
 
-  group('historique des coefficients', () {
+  group('historique des coefficients (base v5 migrée jusqu\'à la version courante)', () {
     test('la table est créée vide : les matières gardent leur coefficient toute l\'année',
         () async {
       final gdb = await GescoDatabase.ouvrir(fabrique: databaseFactoryFfi, chemin: chemin);
@@ -287,7 +288,7 @@ void main() {
       final classeId = (await gdb.db.query('classe')).single['id'] as int;
       final matiereId = (await gdb.db.query('matiere_classe')).single['id'] as int;
       await MatiereDepot(gdb.db).modifier(matiereId, coefficient: 300, aPartirDuMois: 3);
-      await GescoDatabase.migrations[6]!(gdb.db);
+      await GescoDatabase.migrations[7]!(gdb.db);
       final m = (await MatiereDepot(gdb.db).lister(classeId)).single;
       expect(m.anciennes, hasLength(1));
       expect(m.coefficientAu(2), 200);
