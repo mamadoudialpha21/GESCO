@@ -47,6 +47,8 @@ controler guinee_mensuel_abs "ABS" "DISP"
 controler guinee_composition "BULLETIN DE COMPOSITION n° 2" "TOTAUX"
 controler guinee_semestre1 "BULLETIN DU SEMESTRE 1" "COMPO" "OCT." "NOV." "DÉC." "ABS" "MOYENNE" "RANG" "TOTAUX"
 controler guinee_semestre2 "BULLETIN DU SEMESTRE 2" "COMPO" "FÉVR." "MARS" "AVR." "MAI"
+controler guinee_coefficient_varie "BULLETIN DU SEMESTRE 1" "TOTAUX" "* Le coefficient de cette matière"
+controler bulletin_coefficient_varie "* Le coefficient de cette matière"
 controler guinee_annuel "BULLETIN ANNUEL" "SEMESTRE" "ANNUELLE" \
   "DÉCISION DU CONSEIL DE CLASSE" "Félicitations du conseil de classe"
 controler guinee_annuel_primaire "BULLETIN ANNUEL" "COMPO"
@@ -55,7 +57,7 @@ controler guinee_sans_images "${entete[@]}" "BULLETIN DE NOTES MENSUEL"
 
 # Une page par élève.
 for f in guinee_mensuel guinee_mensuel_vide guinee_mensuel_abs guinee_composition \
-  guinee_semestre1 guinee_semestre2 guinee_annuel guinee_annuel_primaire \
+  guinee_semestre1 guinee_semestre2 guinee_coefficient_varie guinee_annuel guinee_annuel_primaire \
   guinee_15_matieres_longues guinee_30_matieres guinee_sans_images; do
   nb_pages "$f" 1
 done

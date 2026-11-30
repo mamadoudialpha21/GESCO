@@ -292,6 +292,8 @@ const matieresModeleGuinee = <(String, int)>[
 ///   l'année) ; vide pour un bulletin mensuel ou de composition.
 /// - [absents] : la troisième matière est « absent », la cinquième « dispensé ».
 /// - [texteLong] : noms de matières et appréciations très longs.
+/// - [coefficientsVariables] : rangs (à partir de 0) des matières dont le
+///   coefficient a changé pendant la période (astérisque et note de bas de tableau).
 Bulletin bulletinGuinee({
   TypeBulletin type = TypeBulletin.mensuel,
   String periodeLibelle = 'Novembre',
@@ -303,6 +305,7 @@ Bulletin bulletinGuinee({
   bool avecImages = true,
   bool absents = false,
   bool ponderee = true,
+  Set<int> coefficientsVariables = const {},
   List<String> colonnes = const [],
   String couleurTableau = '#C2258F',
   String nom = 'DIALLO',
@@ -321,6 +324,7 @@ Bulletin bulletinGuinee({
       LigneBulletin(
         matiere: nomMatiere(i),
         coefficient: i < matieresModeleGuinee.length ? matieresModeleGuinee[i].$2 : 100,
+        coefficientVarie: coefficientsVariables.contains(i),
         statut: avecNotes && absents && i == 2
             ? statutAbsent
             : (avecNotes && absents && i == 4 ? statutDispense : ''),

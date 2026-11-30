@@ -89,6 +89,17 @@ void main() {
           ),
         ],
         guinee);
+    // Coefficient de Mathématique (rang 1) modifié en cours de période : astérisque
+    // et note de bas de tableau, dans le Modèle Guinée puis dans un style classique.
+    final coefficientVarie = bulletinGuinee(
+      type: TypeBulletin.periodique,
+      periodeLibelle: 'Semestre 1',
+      numeroPeriode: 1,
+      colonnes: colonnesS1,
+      coefficientsVariables: const {1},
+    );
+    await ecrire('guinee_coefficient_varie', [coefficientVarie], guinee);
+    await ecrire('bulletin_coefficient_varie', [coefficientVarie], classique);
     await ecrire(
         'guinee_semestre2',
         [
