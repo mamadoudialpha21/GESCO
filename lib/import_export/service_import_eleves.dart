@@ -11,6 +11,7 @@ import '../data/depots/eleve_depot.dart';
 import '../data/erreurs.dart';
 import '../domain/permissions.dart';
 import '../tableur/classeur.dart';
+import '../tableur/csv.dart';
 import '../tableur/xlsx.dart';
 import 'import_eleves.dart';
 import 'lecture_tableur.dart';
@@ -66,11 +67,12 @@ class ServiceImportEleves {
   final Services services;
   final DateTime Function() _maintenant;
 
-  /// Ouvre un classeur Excel. Lève une [ErreurGesco] lisible s'il est
+  /// Ouvre un classeur Excel (.xlsx) ou un fichier CSV (reconnu d'après son
+  /// contenu, voir `lireFichierTableur`). Lève une [ErreurGesco] lisible s'il est
   /// illisible (autre format, fichier abîmé).
   ClasseurLu ouvrir(Uint8List octets) {
     services.controle.exiger(Permission.importExport, 'importer des élèves');
-    return lireClasseur(octets);
+    return lireFichierTableur(octets);
   }
 
   /// Les feuilles du classeur avec leur ligne d'en-tête repérée.

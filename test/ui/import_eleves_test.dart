@@ -1,3 +1,4 @@
+import 'dart:convert' show latin1;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -217,6 +218,42 @@ void main() {
       expect(sow.dateNaissance, '2012-05-01');
       expect(base.firstWhere((e) => e.nom == 'DIALLO').dateNaissance, '2011-03-05');
       expect(base.firstWhere((e) => e.nom == 'DIALLO').classeNom, '10e B');
+      await fin(tester);
+    });
+
+    testWidgets('fichier CSV d\'Excel en français (Windows-1252, « ; ») : vérifié et importé',
+        (tester) async {
+      await demarrer(tester);
+      await ouvrirImport(tester);
+      const csv = 'Matricule;Nom;Prénom;Sexe;Date de naissance;Classe\r\n'
+          '2026-0030;SOW;Aïssatou;F;01/05/2012;10e A\r\n'
+          ';DIALLO;Élodie;F;05/03/2011;10e B\r\n'
+          '2026-0001;BARRY;Mamadou;M;;10e A\r\n';
+      await choisirFichier(
+        tester,
+        FichierChoisi(nom: 'eleves.csv', octets: Uint8List.fromList(latin1.encode(csv))),
+      );
+      expect(texte(tester, 'import_fichier'), contains('eleves.csv'));
+      expect(texte(tester, 'import_fichier'), contains('3 lignes'));
+
+      await verifier(tester);
+      expect(find.text('À importer (2)'), findsOneWidget);
+      expect(find.text('Déjà présents (1)'), findsOneWidget);
+      expect(find.text('En erreur (0)'), findsOneWidget);
+      expect((await elevesDeLaBase(tester)).length, 1, reason: 'rien n\'est écrit avant la confirmation');
+
+      await importer(tester);
+      expect(texte(tester, 'import_resultat_titre'), '2 élèves importés et retrouvés dans la base.');
+      final base = await elevesDeLaBase(tester);
+      expect(base.map((e) => e.nom), ['BARRY', 'DIALLO', 'SOW']);
+      final sow = base.firstWhere((e) => e.nom == 'SOW');
+      expect(sow.prenom, 'Aïssatou');
+      expect(sow.dateNaissance, '2012-05-01');
+      expect(sow.matricule, '2026-0030');
+      final diallo = base.firstWhere((e) => e.nom == 'DIALLO');
+      expect(diallo.prenom, 'Élodie');
+      expect(diallo.dateNaissance, '2011-03-05');
+      expect(diallo.classeNom, '10e B');
       await fin(tester);
     });
 

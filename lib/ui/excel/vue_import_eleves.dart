@@ -21,11 +21,25 @@ import 'resultat_fichiers.dart';
 /// les tests).
 typedef SelecteurFichier = Future<FichierChoisi?> Function();
 
-Future<FichierChoisi?> choisirFichierExcel() async {
+Future<FichierChoisi?> choisirFichierExcel() => _choisirFichier(
+      titre: 'Choisir le fichier Excel',
+      extensions: const ['xlsx'],
+    );
+
+/// Choisit un classeur Excel ou un fichier CSV (import des élèves).
+Future<FichierChoisi?> choisirFichierEleves() => _choisirFichier(
+      titre: 'Choisir le fichier Excel ou CSV',
+      extensions: const ['xlsx', 'csv'],
+    );
+
+Future<FichierChoisi?> _choisirFichier({
+  required String titre,
+  required List<String> extensions,
+}) async {
   final resultat = await FilePicker.platform.pickFiles(
-    dialogTitle: 'Choisir le fichier Excel',
+    dialogTitle: titre,
     type: FileType.custom,
-    allowedExtensions: const ['xlsx'],
+    allowedExtensions: extensions,
     withData: true,
   );
   if (resultat == null || resultat.files.isEmpty) return null;
@@ -65,7 +79,7 @@ class VueImportEleves extends StatefulWidget {
     required this.ouvreur,
     this.dossier,
     this.maintenant,
-    this.selecteur = choisirFichierExcel,
+    this.selecteur = choisirFichierEleves,
   });
 
   final EtatApp etat;
@@ -293,7 +307,7 @@ class _VueImportElevesState extends State<VueImportEleves> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Importez une liste d\'élèves depuis un fichier Excel (.xlsx). Le fichier est '
+                'Importez une liste d\'élèves depuis un fichier Excel (.xlsx) ou CSV (.csv). Le fichier est '
                 'd\'abord vérifié en entier : vous voyez le résultat avant que quoi que ce soit '
                 'ne soit enregistré. La liste des élèves exportée par GESCO peut être corrigée '
                 'puis réimportée.',
@@ -319,7 +333,7 @@ class _VueImportElevesState extends State<VueImportEleves> {
                     key: const Key('import_choisir'),
                     onPressed: peutChoisir ? _choisir : null,
                     icon: const Icon(Icons.upload_file, size: 18),
-                    label: Text(_classeur == null ? 'Choisir un fichier Excel' : 'Choisir un autre fichier'),
+                    label: Text(_classeur == null ? 'Choisir un fichier Excel ou CSV' : 'Choisir un autre fichier'),
                   ),
                   OutlinedButton.icon(
                     key: const Key('import_modele'),

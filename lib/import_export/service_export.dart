@@ -7,6 +7,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as p;
+
 import '../app/calcul_classe.dart';
 import '../app/services.dart';
 import '../data/erreurs.dart';
@@ -16,8 +18,10 @@ import '../domain/calendrier.dart';
 import '../domain/periodes.dart';
 import '../domain/permissions.dart';
 import '../tableur/classeur.dart';
+import '../tableur/csv.dart';
 import '../tableur/xlsx.dart';
 import 'export_base_externe.dart';
+import 'export_csv.dart';
 import 'exports_excel.dart';
 import 'liste_vierge.dart';
 import 'modele_export.dart';
@@ -185,6 +189,26 @@ class EchangeEnregistre {
   final File? json;
 
   /// Nombre de lignes de chaque table, tel que relu dans les fichiers.
+  final Map<String, int> lignesParTable;
+
+  int get nbLignes => lignesParTable.values.fold(0, (a, b) => a + b);
+}
+
+/// Fichiers CSV enregistrés et vérifiés.
+class CsvEnregistre {
+  const CsvEnregistre({
+    required this.fichiers,
+    required this.dossier,
+    required this.lignesParTable,
+  });
+
+  /// Les fichiers .csv créés (dans l'ordre des tables).
+  final List<File> fichiers;
+
+  /// Dossier créé pour plusieurs fichiers ; null pour un fichier unique.
+  final Directory? dossier;
+
+  /// Nombre de lignes de données de chaque fichier, tel que relu.
   final Map<String, int> lignesParTable;
 
   int get nbLignes => lignesParTable.values.fold(0, (a, b) => a + b);
@@ -521,6 +545,26 @@ class ServiceExport {
 
   // ------------------------------------------- Échange avec une autre base
 
+  /// Les tables de l'échange pour l'année [anneeId] : tous les élèves inscrits et
+  /// toutes les classes, archivées comprises.
+  Future<PaquetEchange> _paquetEchange(int anneeId, {required bool avecMoyennesMatieres}) async {
+    final ctx = await _contexte(anneeId);
+    final classes = await _classes(anneeId, null, inclureArchivees: true);
+    final fiches = await services.eleves.fichesInscrits(anneeId);
+    if (fiches.isEmpty) {
+      throw const ErreurGesco('Aucun élève n\'est inscrit pour cette année scolaire.');
+    }
+    final calculs = await chargerToutesLesClasses(services, anneeId, classes: classes);
+    final etablissement = await services.etablissements.lire();
+    return construirePaquetEchange(
+      contexte: ctx,
+      etablissement: etablissement,
+      calculs: calculs,
+      fiches: fiches,
+      avecMoyennesMatieres: avecMoyennesMatieres,
+    );
+  }
+
   /// Construit les fichiers de l'échange avec une autre base de données pour
   /// l'année [anneeId] : tous les élèves, classes, matières, notes, moyennes et
   /// méthodes de calcul, dans des tables à plat (voir `export_base_externe.dart`).
@@ -530,21 +574,8 @@ class ServiceExport {
     bool avecJson = true,
   }) async {
     services.controle.exiger(Permission.importExport, 'exporter des données pour une autre base');
-    final ctx = await _contexte(anneeId);
-    final classes = await _classes(anneeId, null, inclureArchivees: true);
-    final fiches = await services.eleves.fichesInscrits(anneeId);
-    if (fiches.isEmpty) {
-      throw const ErreurGesco('Aucun élève n\'est inscrit pour cette année scolaire.');
-    }
-    final calculs = await chargerToutesLesClasses(services, anneeId, classes: classes);
-    final etablissement = await services.etablissements.lire();
-    final paquet = construirePaquetEchange(
-      contexte: ctx,
-      etablissement: etablissement,
-      calculs: calculs,
-      fiches: fiches,
-      avecMoyennesMatieres: avecMoyennesMatieres,
-    );
+    final paquet = await _paquetEchange(anneeId, avecMoyennesMatieres: avecMoyennesMatieres);
+    final ctx = paquet.contexte;
     final classeur = ecrireClasseur(paquet.versFeuilles());
     final json = avecJson ? Uint8List.fromList(utf8.encode(paquet.texteJson())) : null;
     await services.controle.noter(
@@ -625,6 +656,115 @@ class ServiceExport {
         'Les fichiers n\'ont pas pu être vérifiés après leur enregistrement ; '
         'ils ont été supprimés. Réessayez ou choisissez un autre dossier.',
       );
+    }
+  }
+
+  // ------------------------------------------------------------------ Export CSV
+
+  /// Construit les fichiers CSV de [type] pour l'année [anneeId] : les colonnes
+  /// sont celles des tables de l'échange (voir `export_csv.dart`).
+  Future<FichiersCsv> construireCsv(TypeCsv type, {required int anneeId}) async {
+    services.controle.exiger(Permission.importExport, 'exporter des données en CSV');
+    final paquet = await _paquetEchange(anneeId, avecMoyennesMatieres: type.avecMoyennesMatieres);
+    final fichiers = fichiersCsvDe(type, paquet);
+    if (type != TypeCsv.anneeComplete && fichiers.single.nbLignes == 0) {
+      throw ErreurGesco(
+        'Rien à exporter : « ${type.libelle} » ne contient aucune ligne pour '
+        '${paquet.contexte.annee}.',
+      );
+    }
+    final f = FichiersCsv(
+      type: type,
+      nomBase: type == TypeCsv.anneeComplete
+          ? 'Export CSV annee complete ${paquet.contexte.annee}'
+          : '${type.libelle} ${paquet.contexte.annee}',
+      fichiers: fichiers,
+      lisezMoi: fichiers.length > 1 ? lisezMoiCsv(paquet, fichiers) : null,
+    );
+    await services.controle.noter(
+      'export',
+      'csv',
+      details: '${type.libelle} : ${fichiers.length} fichier${fichiers.length > 1 ? 's' : ''}, '
+          '${f.nbLignes} lignes',
+    );
+    return f;
+  }
+
+  /// Enregistre les fichiers CSV sans jamais en écraser un : un fichier seul dans
+  /// [dossier] (par défaut « Documents\GESCO »), ou plusieurs dans un nouveau
+  /// sous-dossier. Chaque fichier est relu : il doit être identique à ce qui devait
+  /// être écrit, et se lire comme un CSV avec les mêmes colonnes et le même nombre de
+  /// lignes. En cas d'échec, tout ce qui a été écrit est supprimé.
+  Future<CsvEnregistre> enregistrerCsv(FichiersCsv f, {Directory? dossier}) async {
+    final cible = dossier ?? await dossierDocuments();
+    await cible.create(recursive: true);
+    final ecrits = <File>[];
+    Directory? sous;
+    try {
+      if (f.fichiers.length == 1) {
+        final fichier = await enregistrerFichier(
+          f.fichiers.single.octets,
+          f.nomBase,
+          'csv',
+          dossier: cible,
+          maintenant: _maintenant(),
+        );
+        ecrits.add(fichier);
+        await _verifierCsv(fichier, f.fichiers.single);
+      } else {
+        final t = _maintenant();
+        String deux(int n) => n.toString().padLeft(2, '0');
+        final base = '${nomDeFichierSur(f.nomBase)}_${t.year}${deux(t.month)}${deux(t.day)}-'
+            '${deux(t.hour)}${deux(t.minute)}${deux(t.second)}';
+        var nouveau = Directory(p.join(cible.path, base));
+        for (var i = 2; nouveau.existsSync(); i++) {
+          nouveau = Directory(p.join(cible.path, '${base}_$i'));
+        }
+        await nouveau.create();
+        sous = nouveau;
+        for (final fichier in f.fichiers) {
+          final file = File(p.join(nouveau.path, fichier.nom));
+          await ecrireEnRemplacant(file, fichier.octets);
+          ecrits.add(file);
+          await _verifierCsv(file, fichier);
+        }
+        if (f.lisezMoi != null) {
+          await ecrireEnRemplacant(File(p.join(nouveau.path, 'LISEZ-MOI.txt')), f.lisezMoi!);
+        }
+      }
+      return CsvEnregistre(
+        fichiers: ecrits,
+        dossier: sous,
+        lignesParTable: {for (final x in f.fichiers) x.table.nom: x.nbLignes},
+      );
+    } catch (e) {
+      for (final fichier in ecrits) {
+        if (fichier.existsSync()) await fichier.delete();
+      }
+      if (sous != null && sous.existsSync()) await sous.delete(recursive: true);
+      if (e is ErreurGesco) rethrow;
+      throw const ErreurGesco(
+        'Les fichiers CSV n\'ont pas pu être vérifiés après leur enregistrement ; '
+        'ils ont été supprimés. Réessayez ou choisissez un autre dossier.',
+      );
+    }
+  }
+
+  Future<void> _verifierCsv(File fichier, FichierCsv attendu) async {
+    final lus = await fichier.readAsBytes();
+    var identique = lus.length == attendu.octets.length;
+    for (var i = 0; identique && i < lus.length; i++) {
+      if (lus[i] != attendu.octets[i]) identique = false;
+    }
+    if (!identique) {
+      throw ErreurGesco('Le fichier « ${attendu.nom} » est incomplet.');
+    }
+    final feuille = lireCsv(lus);
+    final entetes = [for (final c in feuille.lignes.first) c.texte];
+    if (feuille.nbLignes - 1 != attendu.nbLignes ||
+        entetes.length != attendu.colonnes.length ||
+        [for (var i = 0; i < entetes.length; i++) entetes[i] == attendu.colonnes[i]].contains(false)) {
+      throw ErreurGesco('Le fichier « ${attendu.nom} » est incomplet.');
     }
   }
 

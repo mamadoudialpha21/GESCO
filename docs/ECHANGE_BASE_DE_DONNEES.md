@@ -73,6 +73,86 @@ Précisions :
 - `methodes_calcul.methode` : `compositions` (maternelle, primaire),
   `semestres_compo` (collège, lycée) ou `moyenne_des_mois` (ancienne méthode).
 
+## Export CSV
+
+Même contenu que l'échange, sous forme de fichiers texte à ouvrir dans Excel ou à
+envoyer à un autre programme. Écran **Fichiers Excel** → onglet *Exporter* → carte
+« Export CSV ».
+
+| Choix | Fichier créé | Contenu |
+| --- | --- | --- |
+| Élèves | `eleves.csv` | table `eleves` : tous les élèves inscrits de l'année, partis et abandons compris |
+| Classes | `classes.csv` | table `classes`, classes archivées comprises |
+| Matières et coefficients | `matieres.csv` | table `matieres` (coefficient **actuel**) |
+| Notes | `notes.csv` | table `notes` : une ligne par élève, matière et mois |
+| Moyennes | `moyennes.csv` | table `moyennes` : mois, périodes et année |
+| Classements | `classements.csv` | colonnes de `moyennes`, limitées aux élèves classés, rangées par classe, étendue puis rang |
+| Résultats annuels | `resultats_annuels.csv` | colonnes de `moyennes`, lignes de l'étendue `annee`, par classe puis rang (non classés à la fin) |
+| Année complète | un dossier : un fichier par table (les 9 tables de l'échange, `moyennes_matieres` comprise) et `LISEZ-MOI.txt` | |
+
+**Un fichier = une table**, avec exactement les colonnes de la table d'échange du
+même nom (voir plus haut). L'élève se reconnaît à son **matricule**, identique dans
+tous les fichiers.
+
+### Format des fichiers
+
+- Encodage **UTF-8 avec BOM** (marque `EF BB BF` en tête) : Excel affiche les accents
+  sans réglage.
+- Séparateur **point-virgule** (`;`), fins de ligne CRLF ; la première ligne donne les
+  noms des colonnes.
+- Un champ qui contient un `;`, un guillemet ou un retour à la ligne est entouré de
+  guillemets, le guillemet étant doublé (`"il dit ""oui"""`).
+- Les nombres décimaux s'écrivent **avec une virgule et deux décimales** (`15,33`),
+  convention d'Excel en français avec ce séparateur ; entiers tels quels ; oui/non =
+  `1`/`0` ; dates `AAAA-MM-JJ`.
+- Une **case vide** veut dire « pas de valeur » : un élève sans note, absent ou dispensé
+  a une case vide, **jamais 0**.
+- Un texte qui commencerait par `=`, `@`, une tabulation, ou par `+`/`-` suivi d'autre
+  chose que des chiffres, espaces, points et parenthèses est précédé d'une apostrophe,
+  pour qu'Excel ne l'exécute pas comme une formule. Les numéros de téléphone
+  (`+224 620 00 00 00`) et les nombres négatifs ne sont pas modifiés.
+- Un export d'un seul fichier est enregistré sous `Nom_AAAA-AAAA_AAAAMMJJ-HHMMSS.csv`,
+  un export de plusieurs fichiers dans un **nouveau dossier** du même style : rien
+  n'est jamais écrasé.
+- Chaque fichier est **relu après son enregistrement** (octets identiques, mêmes
+  colonnes, même nombre de lignes) ; sinon tout ce qui a été écrit est supprimé et un
+  message l'explique.
+- Une table sans aucune ligne ne donne pas de fichier (« Rien à exporter »), sauf pour
+  l'année complète où elle est écrite avec ses seules colonnes.
+
+### Importer un CSV
+
+L'import des élèves (écran **Fichiers Excel** → *Importer des élèves*) accepte un
+fichier **.xlsx ou .csv**, reconnu d'après son contenu :
+
+- séparateur `;`, tabulation ou `,` reconnu automatiquement ;
+- encodage UTF-8 (avec ou sans BOM), UTF-16 ou **Windows-1252** (CSV enregistré par
+  Excel en français) reconnu automatiquement ;
+- les matricules restent du texte (`0042` reste `0042`) ; dates `AAAA-MM-JJ` ou
+  `JJ/MM/AAAA` ;
+- `eleves.csv` exporté par GESCO s'importe tel quel : les colonnes `matricule`, `nom`,
+  `prenom`, `sexe`, `date_naissance`, `lieu_naissance`, `classe`, `nom_pere`,
+  `nom_mere`, `contact_parent`, `adresse`, `telephone`, `nom_tuteur`, `contact_tuteur`
+  sont reconnues ; `inscription_id`, `eleve_id`, `classe_id` et `statut` sont ignorées ;
+- **doublons** : le même matricule deux fois dans le fichier est une erreur (la
+  seconde ligne n'est pas importée) ; un matricule déjà dans GESCO pour la même
+  personne = « déjà présent » (rien n'est créé ni modifié) ; pour une autre personne =
+  erreur ; même nom, prénom et date de naissance sous un autre matricule =
+  avertissement. Réimporter le même fichier ne crée donc rien.
+
+### Limites
+
+- L'import de CSV ne concerne que les **élèves**. L'import des notes reste réservé aux
+  classeurs Excel (sa disposition est différente : une feuille par classe et matière).
+- À l'import, le `statut` n'est pas repris : un élève parti ou abandonné dans le
+  fichier est inscrit comme élève normal dans l'autre base.
+- Les textes neutralisés (apostrophe devant `=`, `@`…) sont relus avec l'apostrophe :
+  GESCO ne la retire pas à l'import.
+- Un numéro commençant par `+` et contenant des tirets (`+224-620-00-00-00`) n'est pas
+  modifié ; Excel peut l'afficher comme un calcul. Écrivez-le avec des espaces.
+- Les limites de l'échange (coefficient actuel seul, archivage non exporté) valent
+  aussi pour le CSV.
+
 ## Ce qui est testé et ce qui ne l'est pas
 
 Testé automatiquement : le contenu de chaque table sur une base de test
@@ -81,6 +161,16 @@ de calcul**, les lignes identiques entre classeur et JSON, la relecture des
 fichiers enregistrés, l'écran (cases à cocher, fichiers créés, message sans
 élève).
 
+Testé automatiquement pour le CSV (`test/tableur/csv_test.dart`,
+`test/import_export/export_csv_test.dart`, `test/ui/carte_csv_test.dart`, un test de
+`test/ui/import_eleves_test.dart`) : écriture et lecture du format (BOM, guillemets,
+virgule décimale, cases vides, neutralisation des formules, encodages et séparateurs
+reconnus), colonnes identiques à celles de l'échange, chaque cellule égale à la table
+d'échange, noms de fichiers, dossier et LISEZ-MOI de l'année complète, refus d'écraser,
+nettoyage en cas d'échec de la relecture, droits, import de `eleves.csv` dans une
+seconde base puis réimport (tout « déjà présent »), détection des doublons, CSV
+Windows-1252 et séparé par des virgules, écran.
+
 Non fait : aucun import côté « autre base » n'est fourni par GESCO (le format est
-documenté ici pour que l'autre système le lise) ; l'ouverture du classeur dans
-Microsoft Excel sous Windows n'a pas été vérifiée à la main.
+documenté ici pour que l'autre système le lise) ; l'ouverture du classeur
+et des fichiers CSV dans Microsoft Excel sous Windows n'a pas été vérifiée à la main.

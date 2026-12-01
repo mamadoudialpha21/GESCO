@@ -7,6 +7,7 @@ import '../../documents/ouvrir_document.dart';
 import '../../domain/permissions.dart';
 import '../commun/chargeur.dart';
 import '../commun/composants.dart';
+import 'carte_csv.dart';
 import 'carte_echange.dart';
 import 'donnees_excel.dart';
 import 'vue_exports.dart';
@@ -26,7 +27,7 @@ class PageExcel extends StatefulWidget {
     this.ouvreur = ouvrirFichier,
     this.dossier,
     this.maintenant,
-    this.selecteur = choisirFichierExcel,
+    this.selecteur,
   });
 
   final EtatApp etat;
@@ -41,8 +42,10 @@ class PageExcel extends StatefulWidget {
   /// Horloge (remplaçable dans les tests).
   final DateTime Function()? maintenant;
 
-  /// Choix d'un fichier Excel à importer (remplaçable dans les tests).
-  final SelecteurFichier selecteur;
+  /// Choix du fichier à importer (remplaçable dans les tests, qui l'utilisent
+  /// pour les deux imports). Sans lui : Excel ou CSV pour les élèves, Excel
+  /// seulement pour les notes.
+  final SelecteurFichier? selecteur;
 
   @override
   State<PageExcel> createState() => _PageExcelState();
@@ -157,6 +160,13 @@ class _PageExcelState extends State<PageExcel> {
                       dossier: widget.dossier,
                       maintenant: widget.maintenant,
                     ),
+                    const SizedBox(height: 24),
+                    CarteCsv(
+                      etat: widget.etat,
+                      ouvreur: widget.ouvreur,
+                      dossier: widget.dossier,
+                      maintenant: widget.maintenant,
+                    ),
                   ],
                 ),
               _Vue.listes => VueListesVierges(
@@ -172,7 +182,7 @@ class _PageExcelState extends State<PageExcel> {
                   ouvreur: widget.ouvreur,
                   dossier: widget.dossier,
                   maintenant: widget.maintenant,
-                  selecteur: widget.selecteur,
+                  selecteur: widget.selecteur ?? choisirFichierEleves,
                 ),
               _Vue.importNotes => VueImportNotes(
                   etat: widget.etat,
@@ -180,7 +190,7 @@ class _PageExcelState extends State<PageExcel> {
                   ouvreur: widget.ouvreur,
                   dossier: widget.dossier,
                   maintenant: widget.maintenant,
-                  selecteur: widget.selecteur,
+                  selecteur: widget.selecteur ?? choisirFichierExcel,
                 ),
             },
           ),
