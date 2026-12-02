@@ -5,7 +5,6 @@ import 'package:gesco/app/session.dart';
 import 'package:gesco/data/depots/parametre_depot.dart';
 import 'package:gesco/data/erreurs.dart';
 import 'package:gesco/data/gesco_database.dart';
-import 'package:gesco/data/modeles_securite.dart';
 import 'package:gesco/domain/permissions.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -218,6 +217,7 @@ void main() {
       await acces.utiliserSansCompte();
       final r = await acces.activerLesComptes(
         identifiant: 'admin',
+        nomComplet: '',
         motDePasse: 'Tombolia26',
       );
       await acces.terminerActivationDesComptes(r.utilisateur);
@@ -236,7 +236,7 @@ void main() {
     test('fermé avant d\'avoir noté le code : la connexion est exigée au redémarrage', () async {
       final acces = await demarrer();
       await acces.utiliserSansCompte();
-      await acces.activerLesComptes(identifiant: 'admin', motDePasse: 'Tombolia26');
+      await acces.activerLesComptes(identifiant: 'admin', nomComplet: '', motDePasse: 'Tombolia26');
       // L'application est fermée ici, sans terminerActivationDesComptes.
 
       final suite = await demarrer();
@@ -254,6 +254,7 @@ void main() {
       await acces.utiliserSansCompte();
       final r = await acces.activerLesComptes(
         identifiant: 'admin',
+        nomComplet: '',
         motDePasse: 'Tombolia26',
       );
       await acces.terminerActivationDesComptes(r.utilisateur);
@@ -281,7 +282,7 @@ void main() {
     test('activer les comptes est refusé quand GESCO n\'est pas utilisé sans compte', () async {
       final acces = await demarrer();
       await expectLater(
-        acces.activerLesComptes(identifiant: 'admin', motDePasse: 'Tombolia26'),
+        acces.activerLesComptes(identifiant: 'admin', nomComplet: '', motDePasse: 'Tombolia26'),
         erreurContenant('pas utilisé sans compte'),
       );
       expect(await acces.services.utilisateurs.compter(), 0);
@@ -291,7 +292,7 @@ void main() {
       final acces = await demarrer();
       await acces.utiliserSansCompte();
       await expectLater(
-        acces.activerLesComptes(identifiant: 'admin', motDePasse: '123456'),
+        acces.activerLesComptes(identifiant: 'admin', nomComplet: '', motDePasse: '123456'),
         throwsA(isA<ErreurGesco>()),
       );
       expect(acces.sansCompte, isTrue);
