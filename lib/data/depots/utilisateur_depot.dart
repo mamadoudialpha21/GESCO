@@ -470,6 +470,32 @@ class UtilisateurDepot {
     await marquerContexte(null);
   }
 
+  /// Nom que le journal et l'historique des notes inscrivent quand GESCO
+  /// s'utilise sans compte.
+  static const String nomSansCompte = 'Sans compte';
+
+  /// Indique à la base que l'installation s'utilise sans compte : le journal et
+  /// l'historique des notes signent « Sans compte ». Avec [journaliser], le
+  /// choix est aussi inscrit au journal des connexions.
+  Future<void> marquerSansCompte({bool journaliser = false}) async {
+    await _db.update('contexte', {
+      'utilisateur_id': null,
+      'utilisateur_nom': nomSansCompte,
+    });
+    if (journaliser) {
+      await _noterConnexion(null, '', 'sans_compte', 'Utilisation sans compte choisie');
+    }
+  }
+
+  /// Inscrit au journal des connexions que les comptes ont été activés après une
+  /// utilisation sans compte (le premier administrateur vient d'être créé).
+  Future<void> noterActivationDesComptes(Utilisateur administrateur) => _noterConnexion(
+        administrateur.id,
+        administrateur.identifiant,
+        'activation_comptes',
+        'Comptes activés après une utilisation sans compte',
+      );
+
   /// Indique à la base qui est connecté : l'historique des notes signe ainsi
   /// chaque modification.
   Future<void> marquerContexte(Utilisateur? u) async {

@@ -7,16 +7,32 @@ import '../domain/permissions.dart';
 /// Session de l'utilisateur connecté : qui il est, ce qu'il a le droit de
 /// faire, et verrouillage après une période d'inactivité.
 class Session extends ChangeNotifier implements Autorisations {
-  Session({this.delaiInactivite = const Duration(minutes: 30)}) : controle = true;
+  Session({this.delaiInactivite = const Duration(minutes: 30)}) : _avecComptes = true;
 
   /// Session sans contrôle d'accès (tests et outils internes) : tout est
   /// autorisé et aucune connexion n'est demandée.
   Session.sansControle()
-      : controle = false,
+      : _avecComptes = false,
         delaiInactivite = Duration.zero;
 
-  /// Faux seulement pour [Session.sansControle].
-  final bool controle;
+  /// Faux pour [Session.sansControle] (jamais de compte) ; vrai sinon.
+  final bool _avecComptes;
+
+  bool _sansCompte = false;
+
+  /// Faux seulement pour [Session.sansControle] : des comptes peuvent exister
+  /// (ou être créés plus tard depuis le mode sans compte).
+  bool get avecComptes => _avecComptes;
+
+  /// Vrai si l'application est utilisée **sans compte** : l'utilisateur l'a
+  /// choisi au premier démarrage et aucun compte n'existe. Rien n'est demandé
+  /// et tout est autorisé, comme dans [Session.sansControle], mais l'écran de
+  /// sécurité reste disponible pour créer un administrateur plus tard.
+  bool get sansCompte => _sansCompte;
+
+  /// Vrai quand une connexion est exigée (faux sans compte et pour
+  /// [Session.sansControle]).
+  bool get controle => _avecComptes && !_sansCompte;
 
   /// Durée d'inactivité avant verrouillage ; zéro désactive le verrouillage.
   Duration delaiInactivite;
@@ -52,6 +68,23 @@ class Session extends ChangeNotifier implements Autorisations {
     final u = _utilisateur;
     if (!controle || u == null || !u.limiteAuxMatieres) return null;
     return u.enseignantId;
+  }
+
+  /// Passe en mode sans compte (sans effet pour [Session.sansControle]).
+  void utiliserSansCompte() {
+    if (!_avecComptes || _sansCompte) return;
+    _sansCompte = true;
+    _utilisateur = null;
+    _verrouillee = false;
+    _derniereActivite = null;
+    notifyListeners();
+  }
+
+  /// Quitte le mode sans compte : une connexion est de nouveau exigée.
+  void exigerLesComptes() {
+    if (!_sansCompte) return;
+    _sansCompte = false;
+    notifyListeners();
   }
 
   void ouvrir(Utilisateur utilisateur, {DateTime? maintenant}) {

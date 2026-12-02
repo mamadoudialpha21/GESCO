@@ -114,6 +114,7 @@ l'archive : ⬜ — étape 13.
 | Point | État | Remarque |
 |---|---|---|
 | Comptes locaux, rôles (Administrateur, Direction, Saisie, Consultation), permissions par utilisateur, PBKDF2-SHA256, limitation des tentatives, verrouillage par inactivité, code de récupération, journaux | ✅ | écrans de gestion des comptes sans test d'écran (🟡 pour ces écrans) ; la page Résultats refuse l'accès sans permission (testé) |
+| Accès sans compte : choix au premier démarrage (« Créer un administrateur » / « Utiliser sans compte »), création de l'administrateur plus tard sans perte de données, code de récupération | ✅ | tests de service et d'écran (voir `docs/ACCES_ET_COMPTES.md`) ; non essayé sur un vrai Windows |
 
 ## 12. Paramètres et personnalisation
 | Point | État | Remarque |

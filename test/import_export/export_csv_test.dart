@@ -249,7 +249,7 @@ void main() {
       expect(f.nbLignes, 7, reason: '6 notes et la ligne des colonnes');
       // BARRY en novembre : Maths 16 et Français 14.
       final barryNovembre = lignesOu(f, {'matricule': '2026-0001', 'libelle_mois': 'Novembre'});
-      expect([for (final i in barryNovembre) valeur(f, i, 'note_sur_20')].toSet(), {'16,00', '14,00'});
+      expect({for (final i in barryNovembre) valeur(f, i, 'note_sur_20')}, {'16,00', '14,00'});
       expect(barryNovembre, hasLength(2));
       expect(valeur(f, barryNovembre.first, 'etat'), 'saisie');
       final absent = lignesOu(f, {'matricule': '2026-0002', 'etat': 'absent'});

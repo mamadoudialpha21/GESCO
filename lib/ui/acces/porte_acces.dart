@@ -8,10 +8,10 @@ import 'ecran_connexion.dart';
 import 'ecran_mot_de_passe.dart';
 import 'ecran_premier_demarrage.dart';
 
-/// Contrôle l'entrée dans l'application : premier démarrage (création de
-/// l'administrateur), connexion, verrouillage après inactivité, changement
-/// obligatoire du mot de passe. Sans contrôle d'accès (tests, outils), la
-/// coquille de l'application s'ouvre directement.
+/// Contrôle l'entrée dans l'application : premier démarrage (créer un
+/// administrateur ou utiliser sans compte), connexion, verrouillage après
+/// inactivité, changement obligatoire du mot de passe. Sans compte, comme sans
+/// contrôle d'accès (tests, outils), la coquille s'ouvre directement.
 class PorteAcces extends StatefulWidget {
   const PorteAcces({super.key, required this.etat, this.construire});
 
@@ -42,7 +42,9 @@ class _PorteAccesState extends State<PorteAcces> {
   @override
   void initState() {
     super.initState();
-    if (widget.etat.services.session.controle) {
+    // Même sans compte aujourd'hui : un administrateur peut être créé plus tard,
+    // sans redémarrer l'application.
+    if (widget.etat.services.session.avecComptes) {
       widget.etat.services.session.addListener(_surChangementSession);
       // Vérifie régulièrement si le délai d'inactivité est dépassé.
       _minuteur = Timer.periodic(const Duration(seconds: 15), (_) {
@@ -65,11 +67,13 @@ class _PorteAccesState extends State<PorteAcces> {
   Widget build(BuildContext context) {
     final acces = widget.etat.acces;
     final session = acces.session;
-    if (!session.controle) return _contenu(context);
+    if (!session.avecComptes) return _contenu(context);
 
     return ListenableBuilder(
       listenable: Listenable.merge([acces, session]),
       builder: (context, _) {
+        // Sans compte : aucune connexion n'est demandée.
+        if (session.sansCompte) return _contenu(context);
         final utilisateur = session.utilisateur;
         if (acces.aucunCompte && utilisateur == null) {
           return EcranPremierDemarrage(acces: acces);

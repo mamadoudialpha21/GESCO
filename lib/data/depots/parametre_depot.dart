@@ -10,6 +10,10 @@ class CleParametre {
   const CleParametre._();
 
   static const delaiInactiviteMinutes = 'session.delai_inactivite_minutes';
+
+  /// « 1 » quand l'installation s'utilise sans compte (choix fait au premier
+  /// démarrage). Sans effet dès qu'un compte existe.
+  static const modeSansCompte = 'securite.sans_compte';
   static const recuperationHash = 'securite.recuperation_hash';
   static const recuperationSel = 'securite.recuperation_sel';
   static const recuperationIterations = 'securite.recuperation_iterations';

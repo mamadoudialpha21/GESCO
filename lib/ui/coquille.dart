@@ -122,7 +122,9 @@ class _CoquilleState extends State<Coquille> {
 
   bool _visible(_Destination d) {
     final session = widget.etat.services.session;
-    if (d.avecConnexion && !session.controle) return false;
+    // La page Sécurité existe quand une connexion est exigée, et aussi sans compte
+    // (sauvegardes, journaux, création d'un administrateur).
+    if (d.avecConnexion && !session.controle && !session.sansCompte) return false;
     final p = d.permission;
     return p == null || session.peut(p);
   }
@@ -477,6 +479,27 @@ class _BarreSuperieure extends StatelessWidget {
               ),
             _SelecteurAnnee(etat: etat, etroit: etroit),
           ],
+          if (etat.services.session.sansCompte)
+            Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: etroit
+                  ? IconButton(
+                      key: const Key('etiquette_sans_compte'),
+                      tooltip: 'Utilisation sans compte',
+                      onPressed: versSecurite,
+                      icon: const Icon(Icons.lock_open, color: CouleursGesco.orange),
+                    )
+                  : InkWell(
+                      key: const Key('etiquette_sans_compte'),
+                      onTap: versSecurite,
+                      borderRadius: BorderRadius.circular(20),
+                      child: const Etiquette(
+                        'Sans compte',
+                        couleur: CouleursGesco.orange,
+                        fond: CouleursGesco.orangeClair,
+                      ),
+                    ),
+            ),
           if (etat.services.session.controle &&
               etat.services.session.utilisateur != null)
             _MenuUtilisateur(etat: etat, etroit: etroit, versSecurite: versSecurite),

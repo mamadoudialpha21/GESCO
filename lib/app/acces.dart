@@ -15,9 +15,13 @@ class Acces extends ChangeNotifier {
 
   Session get session => services.session;
 
-  /// Vrai tant qu'aucun compte n'existe (premier démarrage).
+  /// Vrai tant qu'aucun compte n'existe (premier démarrage, ou utilisation
+  /// sans compte).
   bool aucunCompte = false;
   bool _charge = false;
+
+  /// Vrai si GESCO s'utilise sans compte (choix fait au premier démarrage).
+  bool get sansCompte => session.sansCompte;
 
   /// Vrai quand l'état initial a été lu dans la base.
   bool get charge => _charge;
@@ -31,7 +35,61 @@ class Acces extends ChangeNotifier {
       30,
     );
     session.delaiInactivite = Duration(minutes: minutes.clamp(0, 600));
+    // Le mode sans compte n'a de sens que tant qu'aucun compte n'existe : dès
+    // qu'un compte existe (même si le réglage est resté), la connexion est exigée.
+    if (aucunCompte &&
+        await services.parametres.lire(CleParametre.modeSansCompte) == '1') {
+      session.utiliserSansCompte();
+      if (session.sansCompte) await services.utilisateurs.marquerSansCompte();
+    }
     _charge = true;
+    notifyListeners();
+  }
+
+  /// Premier démarrage : l'utilisateur choisit de travailler sans compte. Le
+  /// choix est mémorisé dans la base : GESCO s'ouvrira directement la prochaine
+  /// fois. Refusé dès qu'un compte existe.
+  Future<void> utiliserSansCompte() async {
+    if (!aucunCompte || !await services.utilisateurs.aucunUtilisateur()) {
+      throw const ErreurGesco(
+        'Des comptes existent déjà : connectez-vous avec l\'un d\'eux.',
+      );
+    }
+    await services.parametres.ecrire(CleParametre.modeSansCompte, '1');
+    session.utiliserSansCompte();
+    await services.utilisateurs.marquerSansCompte(journaliser: true);
+    notifyListeners();
+  }
+
+  /// Depuis le mode sans compte : crée le premier administrateur et active les
+  /// comptes. Retourne le code de récupération, à montrer une seule fois. GESCO
+  /// reste ouvert sans compte jusqu'à [terminerActivationDesComptes] ; aucune
+  /// donnée n'est modifiée.
+  Future<({Utilisateur utilisateur, String codeRecuperation})> activerLesComptes({
+    required String identifiant,
+    required String nomComplet,
+    required String motDePasse,
+  }) async {
+    if (!session.sansCompte) {
+      throw const ErreurGesco('GESCO n\'est pas utilisé sans compte.');
+    }
+    final r = await services.utilisateurs.creerPremierAdministrateur(
+      identifiant: identifiant,
+      nomComplet: nomComplet,
+      motDePasse: motDePasse,
+    );
+    await services.utilisateurs.noterActivationDesComptes(r.utilisateur);
+    await services.parametres.supprimer(CleParametre.modeSansCompte);
+    aucunCompte = false;
+    return r;
+  }
+
+  /// Fin de l'activation des comptes (le code de récupération a été noté) :
+  /// la session de l'administrateur s'ouvre, puis la connexion est exigée. Dans
+  /// cet ordre, l'écran de connexion n'apparaît pas entre les deux.
+  Future<void> terminerActivationDesComptes(Utilisateur administrateur) async {
+    await demarrer(administrateur);
+    session.exigerLesComptes();
     notifyListeners();
   }
 

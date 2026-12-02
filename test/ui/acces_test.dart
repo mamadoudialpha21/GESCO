@@ -3,10 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gesco/app/etat_app.dart';
 import 'package:gesco/app/services.dart';
 import 'package:gesco/app/session.dart';
+import 'package:gesco/data/depots/parametre_depot.dart';
 import 'package:gesco/data/depots/utilisateur_depot.dart';
 import 'package:gesco/data/gesco_database.dart';
 import 'package:gesco/domain/permissions.dart';
 import 'package:gesco/ui/acces/porte_acces.dart';
+import 'package:gesco/ui/securite/page_securite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const String contenuApp = 'CONTENU DE L\'APPLICATION';
@@ -17,7 +19,25 @@ void main() {
   late GescoDatabase gdb;
   late EtatApp etat;
 
-  Future<void> demarrer(WidgetTester tester, {bool avecAdmin = false}) async {
+  /// Contenu affiché une fois l'accès accordé : un texte repérable, ou
+  /// [contenu], ou la vraie coquille de l'application avec [coquille].
+  Widget porte({WidgetBuilder? contenu, bool coquille = false}) => MaterialApp(
+        home: PorteAcces(
+          etat: etat,
+          construire: coquille
+              ? null
+              : contenu ?? (_) => const Center(child: Text(contenuApp)),
+        ),
+      );
+
+  Future<void> demarrer(
+    WidgetTester tester, {
+    bool avecAdmin = false,
+    bool sansCompte = false,
+    bool chargerEtat = false,
+    WidgetBuilder? contenu,
+    bool coquille = false,
+  }) async {
     tester.view.physicalSize = const Size(1200, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -40,12 +60,22 @@ void main() {
         );
       }
       await etat.acces.charger();
+      if (sansCompte) await etat.acces.utiliserSansCompte();
+      if (chargerEtat) await etat.charger();
     });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: PorteAcces(etat: etat, construire: (_) => const Center(child: Text(contenuApp))),
-      ),
+    await tester.pumpWidget(porte(contenu: contenu, coquille: coquille));
+  }
+
+  /// Ferme et rouvre l'application sur la même base : nouveaux services,
+  /// nouvelle session, état d'accès relu dans la base.
+  Future<void> redemarrer(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    etat = EtatApp(
+      Services(gdb, session: Session(), iterations: 2),
+      chemin: 'en mémoire',
     );
+    await tester.runAsync(() => etat.acces.charger());
+    await tester.pumpWidget(porte());
   }
 
   Future<void> fin(WidgetTester tester) async {
@@ -88,6 +118,8 @@ void main() {
     await demarrer(tester);
     expect(find.text('Bienvenue dans GESCO'), findsOneWidget);
     expect(find.text(contenuApp), findsNothing);
+    await toucher(tester, 'choix_creer_admin');
+    expect(find.text('Créer le compte administrateur'), findsOneWidget);
 
     // Confirmation différente.
     await saisir(tester, 'premier_mot_de_passe', 'Tombolia26');
@@ -284,6 +316,170 @@ void main() {
     await connecter(tester, 'Retrouve2027');
     await attendre(tester, find.text(contenuApp));
     await fin(tester);
+  });
+
+  group('Utiliser sans compte', () {
+    testWidgets('premier démarrage : deux choix, « Retour » ramène au choix', (tester) async {
+      await demarrer(tester);
+      expect(find.text('Bienvenue dans GESCO'), findsOneWidget);
+      expect(find.byKey(const Key('choix_creer_admin')), findsOneWidget);
+      expect(find.byKey(const Key('choix_sans_compte')), findsOneWidget);
+      expect(find.text('Créer un administrateur'), findsOneWidget);
+      expect(find.text('Utiliser sans compte'), findsOneWidget);
+      expect(find.byKey(const Key('premier_mot_de_passe')), findsNothing);
+      expect(find.text(contenuApp), findsNothing);
+
+      await toucher(tester, 'choix_creer_admin');
+      expect(find.byKey(const Key('premier_mot_de_passe')), findsOneWidget);
+      expect(find.byKey(const Key('choix_sans_compte')), findsNothing);
+      await toucher(tester, 'bouton_retour_choix');
+      expect(find.byKey(const Key('choix_sans_compte')), findsOneWidget);
+      expect(find.byKey(const Key('premier_mot_de_passe')), findsNothing);
+      await fin(tester);
+    });
+
+    testWidgets('une confirmation est demandée : « Annuler » ne change rien', (tester) async {
+      await demarrer(tester);
+      await toucher(tester, 'choix_sans_compte');
+      await tester.pumpAndSettle();
+      expect(find.text('Utiliser GESCO sans compte ?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('sans_compte_annuler')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Utiliser GESCO sans compte ?'), findsNothing);
+      expect(find.text('Bienvenue dans GESCO'), findsOneWidget);
+      expect(find.text(contenuApp), findsNothing);
+      expect(etat.services.session.sansCompte, isFalse);
+      expect(
+        await tester.runAsync(() => etat.services.parametres.lire(CleParametre.modeSansCompte)),
+        isNull,
+      );
+      await fin(tester);
+    });
+
+    testWidgets('confirmer ouvre GESCO sans connexion, et le choix est retenu', (tester) async {
+      await demarrer(tester);
+      await toucher(tester, 'choix_sans_compte');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sans_compte_confirmer')));
+      await attendre(tester, find.text(contenuApp));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bienvenue dans GESCO'), findsNothing);
+      expect(find.text('Connexion'), findsNothing);
+      expect(etat.services.session.sansCompte, isTrue);
+      expect(etat.services.session.peut(Permission.utilisateursGerer), isTrue);
+      expect(await tester.runAsync(() => etat.services.utilisateurs.compter()), 0);
+      expect(
+        await tester.runAsync(() => etat.services.parametres.lire(CleParametre.modeSansCompte)),
+        '1',
+      );
+
+      // Au démarrage suivant, GESCO s'ouvre directement.
+      await redemarrer(tester);
+      expect(find.text(contenuApp), findsOneWidget);
+      expect(find.text('Bienvenue dans GESCO'), findsNothing);
+      expect(find.text('Connexion'), findsNothing);
+      await fin(tester);
+    });
+
+    testWidgets('un compte existant impose la connexion, même si GESCO était sans compte',
+        (tester) async {
+      await demarrer(tester, sansCompte: true);
+      expect(find.text(contenuApp), findsOneWidget);
+      await tester.runAsync(
+        () => UtilisateurDepot(gdb.db, iterations: 2).creerPremierAdministrateur(
+          identifiant: 'admin',
+          motDePasse: 'Tombolia26',
+        ),
+      );
+
+      await redemarrer(tester);
+      expect(find.text('Connexion'), findsOneWidget);
+      expect(find.text(contenuApp), findsNothing);
+      expect(etat.services.session.sansCompte, isFalse);
+      await fin(tester);
+    });
+
+    testWidgets('l\'en-tête annonce « Sans compte » et mène à la page Sécurité', (tester) async {
+      await demarrer(tester, sansCompte: true, chargerEtat: true, coquille: true);
+      await attendre(tester, find.byKey(const Key('etiquette_sans_compte')));
+      expect(find.text('Sans compte'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('etiquette_sans_compte')));
+      await attendre(tester, find.byKey(const Key('sans_compte_activer')));
+      expect(find.widgetWithText(Tab, 'Accès'), findsOneWidget);
+      expect(find.widgetWithText(Tab, 'Comptes'), findsNothing);
+      expect(find.widgetWithText(Tab, 'Mon compte'), findsNothing);
+      await fin(tester);
+    });
+
+    testWidgets('page Sécurité : créer un administrateur conserve les données et exige ensuite '
+        'la connexion', (tester) async {
+      await demarrer(
+        tester,
+        sansCompte: true,
+        contenu: (_) => Scaffold(body: PageSecurite(etat: etat)),
+      );
+      await tester.runAsync(() => etat.services.annees.creer('2026-2027', activer: true));
+      expect(find.widgetWithText(Tab, 'Accès'), findsOneWidget);
+      expect(find.widgetWithText(Tab, 'Comptes'), findsNothing);
+      expect(find.byKey(const Key('carte_sans_compte')), findsOneWidget);
+
+      // L'écran de création s'ouvre par-dessus ; « Retour » le referme.
+      await toucher(tester, 'sans_compte_activer');
+      await tester.pumpAndSettle();
+      expect(find.text('Créer le compte administrateur'), findsOneWidget);
+      await toucher(tester, 'bouton_retour_choix');
+      await tester.pumpAndSettle();
+      expect(find.text('Créer le compte administrateur'), findsNothing);
+      expect(find.byKey(const Key('sans_compte_activer')), findsOneWidget);
+
+      await toucher(tester, 'sans_compte_activer');
+      await tester.pumpAndSettle();
+      await saisir(tester, 'premier_nom', 'Directeur Test');
+      await saisir(tester, 'premier_mot_de_passe', 'Tombolia26');
+      await saisir(tester, 'premier_confirmation', 'Tombolia26');
+      await toucher(tester, 'bouton_creer_admin');
+      await attendre(tester, find.byKey(const Key('code_recuperation')));
+
+      // Tant que le code n'est pas noté : pas de retour possible, GESCO reste
+      // ouvert sans compte.
+      expect(find.byKey(const Key('bouton_retour_choix')), findsNothing);
+      expect(etat.services.session.sansCompte, isTrue);
+      expect(
+        tester.widget<FilledButton>(find.byKey(const Key('bouton_commencer'))).onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(const Key('case_code_note')));
+      await tester.pump();
+      await toucher(tester, 'bouton_commencer');
+      await attendre(tester, find.textContaining('Identifiant : admin'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('code_recuperation')), findsNothing);
+      expect(find.byKey(const Key('sans_compte_activer')), findsNothing);
+      expect(find.widgetWithText(Tab, 'Comptes'), findsOneWidget);
+      expect(find.widgetWithText(Tab, 'Accès'), findsNothing);
+      expect(etat.services.session.sansCompte, isFalse);
+      expect(etat.services.session.controle, isTrue);
+      expect(etat.services.session.utilisateur!.identifiant, 'admin');
+      expect(
+        await tester.runAsync(() => gdb.db.query('annee_scolaire')),
+        hasLength(1),
+        reason: 'les données saisies sans compte sont conservées',
+      );
+      expect(
+        await tester.runAsync(() => etat.services.parametres.lire(CleParametre.modeSansCompte)),
+        isNull,
+      );
+
+      // Au démarrage suivant, la connexion est demandée.
+      await redemarrer(tester);
+      expect(find.text('Connexion'), findsOneWidget);
+      expect(find.text(contenuApp), findsNothing);
+      await fin(tester);
+    });
   });
 
   testWidgets('sans contrôle d\'accès, le contenu s\'ouvre directement', (tester) async {

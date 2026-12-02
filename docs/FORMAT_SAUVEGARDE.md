@@ -148,14 +148,19 @@ conservées et de la sauvegarde de sécurité.
 
 Après une restauration, **les comptes et les permissions sont ceux de la
 sauvegarde** : il faut se reconnecter avec un compte qui existait au moment de la
-sauvegarde.
+sauvegarde. Le choix « utiliser sans compte » fait aussi partie de la base : une
+sauvegarde faite sans compte redonne un GESCO sans compte, tant qu'elle ne contient
+aucun compte (si elle en contient, la connexion est exigée). Voir
+`docs/ACCES_ET_COMPTES.md`.
 
 ### Transfert vers un autre ordinateur
 
 1. Sur l'ordinateur d'origine : « Sauvegarder sur une clé USB ou un dossier… ».
 2. Installer GESCO (même version ou plus récente) sur l'autre ordinateur.
-3. Brancher la clé, ouvrir GESCO, créer le premier compte administrateur si GESCO le
-   demande, puis Sécurité > Sauvegardes > « Restaurer depuis un fichier… ».
+3. Brancher la clé, ouvrir GESCO, choisir « Utiliser sans compte » ou créer le premier
+   compte administrateur si GESCO le demande, puis Sécurité > Sauvegardes >
+   « Restaurer depuis un fichier… » (les comptes de la sauvegarde remplacent alors ceux
+   de cet ordinateur).
 
 ## 5. Mises à jour de GESCO
 

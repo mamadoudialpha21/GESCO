@@ -315,7 +315,7 @@ class ServiceSauvegarde {
 
   String get _nomUtilisateur {
     final u = services.session.utilisateur;
-    if (u == null) return 'Système';
+    if (u == null) return services.session.sansCompte ? 'Sans compte' : 'Système';
     return u.nomComplet.trim().isEmpty ? u.identifiant : u.nomComplet;
   }
 
