@@ -74,6 +74,7 @@ installateur.
 |---|---|---|
 | Moyennes pondérées (matière, mois, période, année), mentions, décisions, ex æquo, élèves sans moyenne | ✅ | |
 | Périodes configurables : trimestres, semestres, personnalisé, séquences, moyennes mensuelles masquables | ✅ | moteur, base et écran testés |
+| Formule de la moyenne de semestre au choix par année (A, B, C), A par défaut | 🟡 | moteur, base, statistiques, bulletins (texte imprimé) et écrans testés avec des résultats calculés à la main ; texte du PDF et impression papier non relus ; règles 54 à 63 de `REGLES_DE_CALCUL.md` |
 | Résultats incomplets signalés | 🟡 | calcul testé ; l'étiquette « Incomplet » de la page Résultats n'est pas testée à l'écran |
 | Statistiques de réussite / d'échec par classe et pour l'établissement | ✅ | |
 | Élèves partis / abandons exclus du classement et des statistiques | ✅ | |

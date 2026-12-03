@@ -21,7 +21,13 @@ class StatsClasse {
     required this.plusFaibleMoyenne,
     required this.tauxReussiteCentiemes,
     required this.repartitionMentions,
+    this.seuilsApplicables = true,
   });
+
+  /// Faux quand les moyennes de la période peuvent dépasser 20 (formule C du
+  /// semestre) : aucun seuil d'admission ni aucune mention n'est appliqué, donc
+  /// [admis], [nonAdmis] et [tauxReussiteCentiemes] ne sont pas calculés.
+  final bool seuilsApplicables;
 
   /// Nombre total d'élèves inscrits dans la classe.
   final int effectif;
@@ -53,6 +59,7 @@ StatsClasse calculerStats({
   required List<DonneesEleve> eleves,
   required List<ResultatEleve> resultats,
   required ConfigResultats config,
+  bool seuilsApplicables = true,
 }) {
   // Les élèves partis ou ayant abandonné ne comptent pas.
   final inactifs = {
@@ -67,7 +74,8 @@ StatsClasse calculerStats({
       .where((r) => r.moyenne != null && !inactifs.contains(r.inscriptionId))
       .toList();
   final moyennes = [for (final r in evalues) r.moyenne!];
-  final admis = moyennes.where((m) => m >= config.seuilAdmission).length;
+  final admis =
+      seuilsApplicables ? moyennes.where((m) => m >= config.seuilAdmission).length : 0;
 
   final repartition = <String, int>{sansMention: 0};
   final mentionsTriees = [...config.mentions]
@@ -87,16 +95,17 @@ StatsClasse calculerStats({
     garcons: garcons,
     evalues: evalues.length,
     admis: admis,
-    nonAdmis: evalues.length - admis,
+    nonAdmis: seuilsApplicables ? evalues.length - admis : 0,
     moyenneClasse:
         moyennes.isEmpty ? null : divisionArrondie(somme, moyennes.length),
     meilleureMoyenne:
         moyennes.isEmpty ? null : moyennes.reduce((a, b) => a > b ? a : b),
     plusFaibleMoyenne:
         moyennes.isEmpty ? null : moyennes.reduce((a, b) => a < b ? a : b),
-    tauxReussiteCentiemes: evalues.isEmpty
+    tauxReussiteCentiemes: evalues.isEmpty || !seuilsApplicables
         ? null
         : divisionArrondie(admis * 10000, evalues.length),
     repartitionMentions: repartition,
+    seuilsApplicables: seuilsApplicables,
   );
 }

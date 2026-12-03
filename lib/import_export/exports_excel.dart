@@ -468,8 +468,12 @@ List<FeuilleEcrite> feuillesStatistiques(
   required String libelle,
 }) {
   var effectif = 0, filles = 0, garcons = 0, evalues = 0, admis = 0, nonAdmis = 0;
+  var evaluesComparables = 0;
   var somme = 0, nbMoyennes = 0;
   int? meilleure, faible;
+  // Formule C : les classes dont les moyennes peuvent dépasser 20 n'ont ni
+  // admis, ni taux de réussite, et n'entrent pas dans les agrégats sur 20.
+  final horsEchelle = <String>[];
   final parClasse = _tete(ctx, 'Statistiques par classe', detail: libelle)
     ..add([
       _h('Classe'),
@@ -486,28 +490,34 @@ List<FeuilleEcrite> feuillesStatistiques(
     ]);
   for (final cp in classes) {
     final s = cp.calcul.stats(cp.portee);
+    final depasse = cp.calcul.echelleDepassable(cp.portee);
     effectif += s.effectif;
     filles += s.filles;
     garcons += s.garcons;
     evalues += s.evalues;
-    admis += s.admis;
-    nonAdmis += s.nonAdmis;
     final moyenne = s.moyenneClasse;
-    final inactifs = {
-      for (final d in cp.calcul.donnees)
-        if (!d.actif) d.inscriptionId,
-    };
-    for (final r in cp.calcul.resultats(cp.portee)) {
-      final m = r.moyenne;
-      if (m != null && !inactifs.contains(r.inscriptionId)) {
-        somme += m;
-        nbMoyennes++;
-      }
-    }
     final haut = s.meilleureMoyenne;
-    if (haut != null && (meilleure == null || haut > meilleure)) meilleure = haut;
     final bas = s.plusFaibleMoyenne;
-    if (bas != null && (faible == null || bas < faible)) faible = bas;
+    if (depasse) {
+      horsEchelle.add(_nomClasse(cp.calcul));
+    } else {
+      admis += s.admis;
+      nonAdmis += s.nonAdmis;
+      evaluesComparables += s.evalues;
+      final inactifs = {
+        for (final d in cp.calcul.donnees)
+          if (!d.actif) d.inscriptionId,
+      };
+      for (final r in cp.calcul.resultats(cp.portee)) {
+        final m = r.moyenne;
+        if (m != null && !inactifs.contains(r.inscriptionId)) {
+          somme += m;
+          nbMoyennes++;
+        }
+      }
+      if (haut != null && (meilleure == null || haut > meilleure)) meilleure = haut;
+      if (bas != null && (faible == null || bas < faible)) faible = bas;
+    }
     final taux = s.tauxReussiteCentiemes;
     parClasse.add([
       _t(_nomClasse(cp.calcul)),
@@ -515,16 +525,17 @@ List<FeuilleEcrite> feuillesStatistiques(
       _i(s.filles),
       _i(s.garcons),
       _i(s.evalues),
-      _i(s.admis),
-      _i(s.nonAdmis),
-      _n(taux),
+      depasse ? _t('—') : _i(s.admis),
+      depasse ? _t('—') : _i(s.nonAdmis),
+      depasse ? _t('—') : _n(taux),
       _n(moyenne),
       _n(haut),
       _n(bas),
     ]);
   }
 
-  final tauxGlobal = evalues == 0 ? null : divisionArrondie(admis * 10000, evalues);
+  final tauxGlobal =
+      evaluesComparables == 0 ? null : divisionArrondie(admis * 10000, evaluesComparables);
   final moyenneGenerale = nbMoyennes == 0 ? null : divisionArrondie(somme, nbMoyennes);
   Ligne valeur(String etiquette, CelluleEcrite? v) => [_t(etiquette, StyleCellule.etiquette), v];
   final ecole = _tete(ctx, 'Statistiques générales de l\'établissement', detail: libelle)
@@ -540,6 +551,12 @@ List<FeuilleEcrite> feuillesStatistiques(
     ..add(valeur('Moyenne générale (de tous les élèves évalués)', _n(moyenneGenerale)))
     ..add(valeur('Meilleure moyenne', _n(meilleure)))
     ..add(valeur('Plus faible moyenne', _n(faible)));
+  if (horsEchelle.isNotEmpty) {
+    ecole.add(valeur(
+      'Classes non comptées (formule C, moyennes pouvant dépasser 20)',
+      _t(horsEchelle.join(', ')),
+    ));
+  }
   return [
     FeuilleEcrite('Établissement', ecole, largeurs: const [52, 14]),
     FeuilleEcrite(
@@ -559,7 +576,14 @@ List<FeuilleEcrite> feuillesAdmis(ContexteExport ctx, List<ClassePortee> classes
   final admis = <Ligne>[];
   final non = <Ligne>[];
   var nAdmis = 0, nNon = 0;
+  final ignorees = <String>[];
   for (final cp in classes) {
+    // Formule C : une moyenne qui peut dépasser 20 ne se compare pas au seuil
+    // d'admission ; la classe n'est classée ni admise ni non admise.
+    if (cp.calcul.echelleDepassable(cp.portee)) {
+      ignorees.add(_nomClasse(cp.calcul));
+      continue;
+    }
     final seuil = cp.calcul.config.seuilAdmission;
     for (final l in lignesClassement(cp.calcul, cp.portee)) {
       final moyenne = l.moyenne;
@@ -584,7 +608,12 @@ List<FeuilleEcrite> feuillesAdmis(ContexteExport ctx, List<ClassePortee> classes
   FeuilleEcrite feuille(String nom, String titre, List<Ligne> corps) => FeuilleEcrite(
         nom,
         [
-          ..._tete(ctx, titre, detail: '$libelle  ·  ${corps.length} élève${corps.length > 1 ? 's' : ''}'),
+          ..._tete(
+            ctx,
+            titre,
+            detail: '$libelle  ·  ${corps.length} élève${corps.length > 1 ? 's' : ''}'
+                '${ignorees.isEmpty ? '' : '  ·  Non listées (formule C, moyennes hors échelle) : ${ignorees.join(', ')}'}',
+          ),
           [
             _h('N°'),
             _h('Classe'),

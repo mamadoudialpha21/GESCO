@@ -704,7 +704,7 @@ class _PageGuinee {
   }
 
   pw.Widget _synthese() {
-    final moyenne = b.moyenne == null ? '' : '${formaterCentiemes(b.moyenne)} / 20';
+    final moyenne = b.moyenneImprimee;
     final decision = b.decisionConseil.trim().isNotEmpty ? b.decisionConseil.trim() : b.decision.trim();
     final espace = pw.SizedBox(height: d.rembourrage + 4);
     return pw.Column(
@@ -740,6 +740,13 @@ class _PageGuinee {
         if (b.type == TypeBulletin.annuel) ...[
           espace,
           _champ('DÉCISION DU CONSEIL DE CLASSE :', decision),
+        ],
+        if (b.horsEchelle) ...[
+          pw.SizedBox(height: 4),
+          pw.Text(
+            Bulletin.noteHorsEchelle,
+            style: _st(8, italique: true, couleur: _grisTexte),
+          ),
         ],
         if (b.incomplet && b.moyenne != null) ...[
           pw.SizedBox(height: 4),

@@ -6,6 +6,7 @@ library;
 
 import 'dart:typed_data';
 
+import '../domain/arrondi.dart' show formaterCentiemes;
 import '../domain/calendrier.dart' show MethodeCalcul;
 
 /// Nature du bulletin.
@@ -156,6 +157,7 @@ class Bulletin {
     this.mention = '',
     this.decision = '',
     this.incomplet = false,
+    this.horsEchelle = false,
     this.appreciation = '',
     this.decisionConseil = '',
     this.periodes = const [],
@@ -230,6 +232,11 @@ class Bulletin {
   /// Des notes manquent : la moyenne est calculée sur les notes disponibles.
   final bool incomplet;
 
+  /// Formule C du semestre : les moyennes de cette étendue peuvent dépasser 20.
+  /// Le bulletin n'écrit alors pas « / 20 », ne porte ni mention ni décision
+  /// calculée, et le signale en note.
+  final bool horsEchelle;
+
   // Avis du conseil de classe.
   final String appreciation;
   final String decisionConseil;
@@ -275,6 +282,20 @@ class Bulletin {
   final MethodeCalcul methode;
 
   String get nomComplet => '${eleveNom.toUpperCase()} $elevePrenom';
+
+  /// Note imprimée sous la synthèse quand les moyennes de l'étendue peuvent
+  /// dépasser 20 (formule C du semestre).
+  static const String noteHorsEchelle =
+      'Formule C : la moyenne peut dépasser 20. Elle n\'est pas tronquée ; '
+      'aucune mention ni décision n\'est calculée.';
+
+  /// Moyenne générale telle qu'elle s'imprime : « 14,50 / 20 », ou « 27,11 »
+  /// sans « / 20 » quand elle peut dépasser 20. Vide s'il n'y a pas de moyenne.
+  String get moyenneImprimee {
+    final m = moyenne;
+    if (m == null) return '';
+    return horsEchelle ? formaterCentiemes(m) : '${formaterCentiemes(m)} / 20';
+  }
 
   /// « Né(e) le 05/03/2011 à Conakry », ou chaîne vide.
   String get naissance {

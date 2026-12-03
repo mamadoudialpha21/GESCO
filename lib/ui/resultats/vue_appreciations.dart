@@ -260,6 +260,15 @@ class _EditeurState extends State<_Editeur> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (widget.calcul.echelleDepassable(widget.portee)) ...[
+          const BandeauAvertissement(
+            'Formule C : les moyennes de cette étendue peuvent dépasser 20. GESCO ne '
+            'propose donc aucune appréciation automatique ni décision calculée ; vous '
+            'pouvez toujours saisir les appréciations et la décision du conseil à la main.',
+            key: Key('appr_avertissement_echelle'),
+          ),
+          const SizedBox(height: 12),
+        ],
         Row(
           children: [
             Expanded(

@@ -84,10 +84,14 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
   List<_LignePalier> _decisionsAnnee = [];
   bool _absenceZero = false;
   bool _periodeComplete = false;
+  FormuleSemestre _formule = FormuleSemestre.a;
 
   /// Lignes retirées : leurs contrôleurs sont libérés à la fermeture de
   /// l'écran seulement, pour ne pas toucher à un champ encore affiché.
   final List<_LignePalier> _retirees = [];
+
+  /// Une année archivée n'est jamais modifiée : tout l'écran est en lecture seule.
+  bool get _verrouille => widget.etat.anneeCourante?.archivee ?? false;
 
   @override
   void initState() {
@@ -118,6 +122,7 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
     _decisionsAnnee = _lignes(c.decisionsAnnee);
     _absenceZero = c.absenceEgaleZero;
     _periodeComplete = c.exigerPeriodeComplete;
+    _formule = c.formuleSemestre;
   }
 
   List<Palier> _lirePaliers(
@@ -138,6 +143,7 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
   }
 
   Future<void> _enregistrer() async {
+    if (_verrouille) return;
     final erreurs = <String>[];
     final admission = analyserDecimal(_admission.text, maxCentiemes: 2000);
     final bon = analyserDecimal(_bon.text, maxCentiemes: 2000);
@@ -165,7 +171,23 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
       decisionsAnnee: decisionsAnnee,
       absenceEgaleZero: _absenceZero,
       exigerPeriodeComplete: _periodeComplete,
+      formuleSemestre: _formule,
     );
+    if (_formule != widget.config.formuleSemestre) {
+      final confirme = await confirmer(
+        context,
+        titre: 'Changer la formule du semestre ?',
+        message:
+            'Passer de « ${widget.config.formuleSemestre.libelle} » à « ${_formule.libelle} » '
+            'recalcule les moyennes de semestre et d\'année de ${widget.etat.anneeCourante?.libelle ?? 'cette année'} : '
+            'bulletins, classements, rangs et statistiques. Aucune note n\'est modifiée, '
+            'et le retour à l\'ancienne formule est possible tant que l\'année n\'est pas archivée.'
+            '${_formule == FormuleSemestre.c ? '\n\n${FormuleSemestre.avertissementEchelle}' : ''}',
+        libelleConfirmer: 'Changer la formule',
+        danger: true,
+      );
+      if (!confirme || !mounted) return;
+    }
     final ok = await executer(
       context,
       () => widget.etat.services.configs.enregistrer(widget.anneeId, config),
@@ -175,10 +197,18 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
   }
 
   void _valeursParDefaut() {
-    setState(() => _remplir(ConfigResultats.defaut));
+    if (_verrouille) return;
+    // La formule du semestre est un choix à part : elle n'est pas remise à zéro
+    // par les valeurs par défaut des seuils et des règles.
+    final formule = _formule;
+    setState(() {
+      _remplir(ConfigResultats.defaut);
+      _formule = formule;
+    });
     afficherMessage(
       context,
-      'Valeurs par défaut chargées. Cliquez sur « Enregistrer » pour les appliquer.',
+      'Valeurs par défaut chargées (la formule du semestre reste inchangée). '
+      'Cliquez sur « Enregistrer » pour les appliquer.',
     );
   }
 
@@ -202,6 +232,25 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_verrouille)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 16),
+                    child: Row(
+                      key: Key('resultats_verrouille'),
+                      children: [
+                        Icon(Icons.lock_outline, size: 18, color: CouleursGesco.gris),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Année archivée : les seuils, les règles de calcul et la '
+                            'formule du semestre ne peuvent plus être modifiés. '
+                            'Rouvrez l\'année (Années scolaires) pour les changer.',
+                            style: TextStyle(color: CouleursGesco.gris),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 _carte(
                   titre: 'Admission et codes couleur',
                   enfants: [
@@ -210,6 +259,7 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
                         Expanded(
                           child: TextField(
                             controller: _admission,
+                            enabled: !_verrouille,
                             decoration: champ(
                               'Moyenne minimale pour être admis(e)',
                               aide: 'Orange à partir de ce seuil, rouge en dessous',
@@ -221,6 +271,7 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
                         Expanded(
                           child: TextField(
                             controller: _bon,
+                            enabled: !_verrouille,
                             decoration: champ(
                               'Moyenne à partir de laquelle le résultat est bon',
                               aide: 'Vert à partir de ce seuil',
@@ -241,7 +292,7 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
                       key: const Key('option_absence_zero'),
                       contentPadding: EdgeInsets.zero,
                       value: _absenceZero,
-                      onChanged: (v) => setState(() => _absenceZero = v),
+                      onChanged: _verrouille ? null : (v) => setState(() => _absenceZero = v),
                       title: const Text('Une absence compte pour zéro'),
                       subtitle: const Text(
                         'Désactivé : une absence est ignorée dans la moyenne '
@@ -252,7 +303,7 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
                       key: const Key('option_periode_complete'),
                       contentPadding: EdgeInsets.zero,
                       value: _periodeComplete,
-                      onChanged: (v) => setState(() => _periodeComplete = v),
+                      onChanged: _verrouille ? null : (v) => setState(() => _periodeComplete = v),
                       title: const Text('Exiger tous les mois pour calculer une période'),
                       subtitle: const Text(
                         'Activé : pas de moyenne de période (trimestre, semestre ou '
@@ -262,6 +313,7 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
                     ),
                   ],
                 ),
+                _carteFormule(),
                 _carte(
                   titre: 'Mentions',
                   aide:
@@ -298,13 +350,13 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
                   children: [
                     FilledButton.icon(
                       key: const Key('enregistrer_resultats'),
-                      onPressed: _enregistrer,
+                      onPressed: _verrouille ? null : _enregistrer,
                       icon: const Icon(Icons.save),
                       label: const Text('Enregistrer'),
                     ),
                     OutlinedButton.icon(
                       key: const Key('valeurs_par_defaut'),
-                      onPressed: _valeursParDefaut,
+                      onPressed: _verrouille ? null : _valeursParDefaut,
                       icon: const Icon(Icons.restart_alt),
                       label: const Text('Valeurs par défaut'),
                     ),
@@ -314,6 +366,43 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  /// Réglage de la formule de la moyenne de semestre (collège et lycée).
+  /// Propre à l'année scolaire ; verrouillé quand l'année est archivée.
+  Widget _carteFormule() {
+    return _carte(
+      titre: 'Formule de la moyenne de semestre (collège et lycée)',
+      aide: 'Semestre 1 : octobre, novembre, décembre + Compo 1 (janvier). '
+          'Semestre 2 : février, mars, avril, mai + Compo 2 (juin). '
+          'La Compo compte double. La formule choisie s\'applique aussi à la '
+          'moyenne annuelle, calculée à partir des moyennes de semestre.',
+      enfants: [
+        for (final f in FormuleSemestre.values)
+          _OptionFormule(
+            key: Key('formule_${f.code}'),
+            formule: f,
+            choisie: _formule == f,
+            actif: !_verrouille,
+            onChoisir: () => setState(() => _formule = f),
+          ),
+        const SizedBox(height: 8),
+        const Text(
+          'Exemple : Compo 18 ; mois 14, 15,33 et 16.  '
+          'Formule A = 17,04  ·  Formule B = 16,27  ·  Formule C = 27,11.',
+          key: Key('formule_exemple'),
+          style: TextStyle(color: CouleursGesco.gris),
+        ),
+        if (_formule == FormuleSemestre.c)
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: BandeauAvertissement(
+              FormuleSemestre.avertissementEchelle,
+              key: Key('formule_avertissement_c'),
+            ),
+          ),
       ],
     );
   }
@@ -359,6 +448,7 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
                 width: 150,
                 child: TextField(
                   controller: lignes[i].seuil,
+                  enabled: !_verrouille,
                   decoration: champ(libelleSeuil),
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 ),
@@ -367,14 +457,17 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
               Expanded(
                 child: TextField(
                   controller: lignes[i].libelle,
+                  enabled: !_verrouille,
                   decoration: champ(libelleTexte),
                 ),
               ),
               IconButton(
                 tooltip: 'Retirer ce palier',
-                onPressed: () => setState(() {
-                  _retirees.add(lignes.removeAt(i));
-                }),
+                onPressed: _verrouille
+                    ? null
+                    : () => setState(() {
+                          _retirees.add(lignes.removeAt(i));
+                        }),
                 icon: const Icon(Icons.delete_outline, color: CouleursGesco.rouge),
               ),
             ],
@@ -383,11 +476,71 @@ class _EditeurResultatsState extends State<_EditeurResultats> {
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
-          onPressed: () => setState(() => lignes.add(_LignePalier.vide())),
+          onPressed: _verrouille ? null : () => setState(() => lignes.add(_LignePalier.vide())),
           icon: const Icon(Icons.add),
           label: const Text('Ajouter un palier'),
         ),
       ),
     ];
+  }
+}
+
+/// Une option de formule : pastille de choix, libellé et description.
+class _OptionFormule extends StatelessWidget {
+  const _OptionFormule({
+    super.key,
+    required this.formule,
+    required this.choisie,
+    required this.actif,
+    required this.onChoisir,
+  });
+
+  final FormuleSemestre formule;
+  final bool choisie;
+  final bool actif;
+  final VoidCallback onChoisir;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleur = actif ? CouleursGesco.texte : CouleursGesco.gris;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: choisie,
+      enabled: actif,
+      label: formule.libelle,
+      child: InkWell(
+        onTap: actif ? onChoisir : null,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                choisie ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                color: choisie && actif ? CouleursGesco.bleu : CouleursGesco.gris,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      formule.libelle,
+                      style: TextStyle(fontWeight: FontWeight.w600, color: couleur),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      formule.description,
+                      style: const TextStyle(color: CouleursGesco.gris),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

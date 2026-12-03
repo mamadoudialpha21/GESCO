@@ -64,6 +64,27 @@ void main() {
     }
   });
 
+  group('formule C : moyenne qui peut dépasser 20', () {
+    for (final style in [StyleBulletin.classiqueBleu, StyleBulletin.modeleGuineeStyle]) {
+      test('${style.nom} : un PDF valide d\'une page (le texte du PDF n\'est pas relu)', () async {
+        final b = bulletinExemple(horsEchelle: true);
+        expect(b.horsEchelle, isTrue);
+        final pdf = await generer([b], style: style);
+        verifierPdf(pdf);
+        expect(pdf.pages, 1);
+      });
+    }
+
+    test('le texte de la moyenne perd son « / 20 », la note explicative existe', () {
+      final sur20 = bulletinExemple();
+      final hors = bulletinExemple(horsEchelle: true);
+      expect(sur20.moyenneImprimee, endsWith(' / 20'));
+      expect(hors.moyenneImprimee, isNot(contains('/')));
+      expect(hors.moyenneImprimee, isNotEmpty);
+      expect(Bulletin.noteHorsEchelle, isNotEmpty);
+    });
+  });
+
   group('contenu variable', () {
     test('mensuel, trimestriel et annuel', () async {
       for (final type in TypeBulletin.values) {

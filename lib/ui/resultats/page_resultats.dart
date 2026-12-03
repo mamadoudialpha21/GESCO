@@ -254,6 +254,14 @@ class _PageResultatsState extends State<PageResultats> {
         const SizedBox(height: 16),
         commandes,
         const SizedBox(height: 16),
+        // Formule C : les moyennes de semestre et d'année peuvent dépasser 20.
+        if ((_vue == _Vue.classes ? comparees.first : calcul).echelleDepassable(portee)) ...[
+          const BandeauAvertissement(
+            FormuleSemestre.avertissementEchelle,
+            key: Key('avertissement_echelle'),
+          ),
+          const SizedBox(height: 16),
+        ],
         if (_vue == _Vue.eleves)
           ..._vueEleves(calcul, portee, matiereId)
         else if (_vue == _Vue.classes)
@@ -310,6 +318,7 @@ class _PageResultatsState extends State<PageResultats> {
           lignes: lignes,
           config: calcul.config,
           avecDecision: matiereId == null,
+          echelleDepassable: calcul.echelleDepassable(portee),
         ),
     ];
   }
@@ -383,7 +392,11 @@ class _Synthese extends StatelessWidget {
               'Taux de réussite',
               taux == null ? '—' : '${formaterCentiemes(taux)} %',
             ),
-            tuile('stat_admis', 'Admis / non admis', '${stats.admis} / ${stats.nonAdmis}'),
+            tuile(
+              'stat_admis',
+              'Admis / non admis',
+              stats.seuilsApplicables ? '${stats.admis} / ${stats.nonAdmis}' : '—',
+            ),
           ],
         ),
         if (mentions.isNotEmpty) ...[
@@ -450,11 +463,15 @@ class _TableauEleves extends StatelessWidget {
     required this.lignes,
     required this.config,
     required this.avecDecision,
+    required this.echelleDepassable,
   });
 
   final List<LigneClassement> lignes;
   final ConfigResultats config;
   final bool avecDecision;
+
+  /// Moyennes pouvant dépasser 20 (formule C) : aucun code couleur.
+  final bool echelleDepassable;
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +485,13 @@ class _TableauEleves extends StatelessWidget {
         if (avecDecision) _cellule(_titre('Décision'), largeur: 150),
         _cellule(_titre('Situation'), largeur: 170),
       ]),
-      for (final l in lignes) _LigneEleve(ligne: l, config: config, avecDecision: avecDecision),
+      for (final l in lignes)
+        _LigneEleve(
+          ligne: l,
+          config: config,
+          avecDecision: avecDecision,
+          echelleDepassable: echelleDepassable,
+        ),
     ]);
   }
 }
@@ -478,18 +501,24 @@ class _LigneEleve extends StatelessWidget {
     required this.ligne,
     required this.config,
     required this.avecDecision,
+    required this.echelleDepassable,
   });
 
   final LigneClassement ligne;
   final ConfigResultats config;
   final bool avecDecision;
+  final bool echelleDepassable;
 
   @override
   Widget build(BuildContext context) {
     final e = ligne.eleve;
     final id = e.inscriptionId;
     final moyenne = ligne.moyenne;
-    final couleur = moyenne == null ? CouleursGesco.gris : couleurNiveau(config.niveau(moyenne));
+    final couleur = moyenne == null
+        ? CouleursGesco.gris
+        : echelleDepassable
+            ? CouleursGesco.texte
+            : couleurNiveau(config.niveau(moyenne));
     final podium = ligne.rang != null && ligne.rang! <= 3;
 
     final situations = <Widget>[

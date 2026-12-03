@@ -327,7 +327,7 @@ class _PageBulletin {
           children: [
             _tuile(
               'Moyenne générale',
-              b.moyenne == null ? '—' : '${formaterCentiemes(b.moyenne)} / 20',
+              b.moyenne == null ? '—' : b.moyenneImprimee,
               vedette: true,
               taille: 13,
             ),
@@ -351,6 +351,13 @@ class _PageBulletin {
               pw.Text('Plus faible moyenne : ${formaterCentiemes(b.plusFaibleMoyenne)}',
                   style: o.st(8.5, couleur: s.discret)),
             ],
+          ),
+        ],
+        if (b.horsEchelle) ...[
+          pw.SizedBox(height: 4),
+          pw.Text(
+            Bulletin.noteHorsEchelle,
+            style: o.st(8, couleur: s.discret, italique: true),
           ),
         ],
         if (b.incomplet && b.moyenne != null) ...[

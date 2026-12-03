@@ -192,6 +192,61 @@ class Palier {
 /// vert = bon, orange = moyen, rouge = insuffisant.
 enum NiveauResultat { insuffisant, moyen, bon }
 
+/// Formule de la moyenne d'un semestre (périodes avec composition du collège et
+/// du lycée), au choix pour chaque année scolaire. Avec une composition de poids
+/// 2 (réglage par défaut) : semestre 1 = octobre, novembre, décembre + Compo 1 ;
+/// semestre 2 = février, mars, avril, mai + Compo 2.
+enum FormuleSemestre {
+  /// (2 × Compo + moyenne des autres mois) ÷ 3. Reste sur 20. C'est la formule
+  /// appliquée par GESCO jusqu'ici.
+  a(
+    'A',
+    'Formule A : moyenne des autres mois',
+    '(2 × Compo + moyenne des autres mois) ÷ 3. La moyenne reste sur 20.',
+  ),
+
+  /// (2 × Compo + somme des autres mois) ÷ (2 + nombre d'autres mois) : ÷ 5 au
+  /// semestre 1 (trois autres mois), ÷ 6 au semestre 2 (quatre). Reste sur 20.
+  b(
+    'B',
+    'Formule B : somme des autres mois',
+    '(2 × Compo + somme des autres mois) ÷ 5 au semestre 1 et ÷ 6 au semestre 2. '
+        'La moyenne reste sur 20.',
+  ),
+
+  /// Formule littérale du cahier des charges : (2 × Compo + somme des autres
+  /// mois) ÷ 3. Peut dépasser 20 (jusqu'à 33,33 au semestre 1, 40 au semestre 2).
+  c(
+    'C',
+    'Formule C : formule littérale ÷ 3',
+    '(2 × Compo + somme des autres mois) ÷ 3. La moyenne peut dépasser 20 '
+        '(jusqu\'à 33,33 au semestre 1 et 40 au semestre 2) : GESCO ne la tronque pas '
+        'et n\'y applique ni mention, ni décision, ni seuil d\'admission.',
+  );
+
+  const FormuleSemestre(this.code, this.libelle, this.description);
+
+  /// Avertissement affiché partout où une moyenne de semestre ou d'année peut
+  /// dépasser 20 (formule C).
+  static const String avertissementEchelle =
+      'Formule C : les moyennes de semestre et d\'année peuvent dépasser 20. Elles '
+      'ne sont pas tronquées, et aucune mention, décision, seuil d\'admission ni '
+      'couleur ne leur est appliqué.';
+
+  /// Lettre enregistrée dans la base : « A », « B » ou « C ».
+  final String code;
+  final String libelle;
+  final String description;
+
+  /// Formule correspondant à [code] ; [FormatException] si le code est inconnu.
+  static FormuleSemestre depuisCode(String code) {
+    for (final f in values) {
+      if (f.code == code) return f;
+    }
+    throw FormatException('Formule de semestre inconnue : $code');
+  }
+}
+
 /// Seuils de mentions et de décisions, modifiables sans toucher au code.
 /// Stockés par année scolaire.
 class ConfigResultats {
@@ -203,7 +258,12 @@ class ConfigResultats {
     required this.decisionsAnnee,
     this.absenceEgaleZero = false,
     this.exigerPeriodeComplete = false,
+    this.formuleSemestre = FormuleSemestre.a,
   });
+
+  /// Formule de la moyenne d'un semestre (collège et lycée). Une année dont la
+  /// configuration ne la mentionne pas (années créées avant ce réglage) reste en A.
+  final FormuleSemestre formuleSemestre;
 
   /// Un élève absent à une note compte pour 0 dans les moyennes. Par défaut,
   /// une absence est ignorée (jamais comptée comme zéro).
@@ -252,7 +312,11 @@ class ConfigResultats {
   );
 
   /// Copie de la configuration avec les règles de calcul indiquées.
-  ConfigResultats avecRegles({bool? absenceEgaleZero, bool? exigerPeriodeComplete}) =>
+  ConfigResultats avecRegles({
+    bool? absenceEgaleZero,
+    bool? exigerPeriodeComplete,
+    FormuleSemestre? formuleSemestre,
+  }) =>
       ConfigResultats(
         seuilAdmission: seuilAdmission,
         seuilBon: seuilBon,
@@ -261,6 +325,7 @@ class ConfigResultats {
         decisionsAnnee: decisionsAnnee,
         absenceEgaleZero: absenceEgaleZero ?? this.absenceEgaleZero,
         exigerPeriodeComplete: exigerPeriodeComplete ?? this.exigerPeriodeComplete,
+        formuleSemestre: formuleSemestre ?? this.formuleSemestre,
       );
 
   /// Mention correspondant à [moyenne] (chaîne vide si aucune).
@@ -335,6 +400,7 @@ class ConfigResultats {
         'decisionsAnnee': [for (final p in decisionsAnnee) p.toJson()],
         'absenceEgaleZero': absenceEgaleZero,
         'exigerPeriodeComplete': exigerPeriodeComplete,
+        'formuleSemestre': formuleSemestre.code,
       };
 
   String toJsonString() => jsonEncode(toJson());
@@ -352,6 +418,10 @@ class ConfigResultats {
       decisionsAnnee: lire('decisionsAnnee'),
       absenceEgaleZero: json['absenceEgaleZero'] as bool? ?? false,
       exigerPeriodeComplete: json['exigerPeriodeComplete'] as bool? ?? false,
+      // Absent des configurations enregistrées avant ce réglage : formule A.
+      formuleSemestre: json['formuleSemestre'] == null
+          ? FormuleSemestre.a
+          : FormuleSemestre.depuisCode(json['formuleSemestre'] as String),
     );
   }
 

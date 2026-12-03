@@ -61,7 +61,17 @@ class CalculClasse {
         eleves: donnees,
         resultats: resultats(portee),
         config: config,
+        seuilsApplicables: !echelleDepassable(portee),
       );
+
+  /// Vrai quand les moyennes de [portee] peuvent dépasser 20 (formule C du
+  /// semestre) : ni mention, ni décision, ni seuil, ni couleur n'y sont appliqués.
+  bool echelleDepassable(Portee portee) => moteur.echelleDepassable(portee);
+
+  /// Niveau (code couleur) d'une moyenne ou d'une note de [portee] ; null quand
+  /// l'échelle dépasse 20 : aucun seuil n'est appliqué.
+  NiveauResultat? niveau(Portee portee, int valeur) =>
+      echelleDepassable(portee) ? null : config.niveau(valeur);
 }
 
 /// Charge une classe avec ses notes (notes du mois et évaluations).
@@ -186,7 +196,9 @@ List<LigneClassement> lignesClassement(
         moyenne: r.note,
         rang: r.rang,
         exAequo: false,
-        mention: r.note == null ? '' : calcul.config.mention(r.note!),
+        mention: r.note == null || calcul.echelleDepassable(portee)
+            ? ''
+            : calcul.config.mention(r.note!),
         decision: '',
         incomplet: false,
       ));
@@ -298,9 +310,16 @@ class SyntheseClasse {
     required this.moyennesMensuelles,
     required this.annee,
     this.calendrier = Calendrier.defaut,
+    this.horsEchelle = false,
   });
 
   final ClasseResume classe;
+
+  /// Vrai quand les moyennes de période et d'année de la classe peuvent
+  /// dépasser 20 (formule C du semestre) : aucun code couleur ni seuil de
+  /// réussite ne leur est appliqué, et la classe n'entre pas dans les chiffres
+  /// de l'établissement.
+  final bool horsEchelle;
 
   /// Calendrier de la classe (celui de son cycle).
   final Calendrier calendrier;
@@ -331,7 +350,13 @@ class SyntheseEtablissement {
     required this.nbEvalues,
     required this.nbAdmis,
     required this.meilleurs,
+    this.classesHorsEchelle = const [],
   });
+
+  /// Noms des classes dont la moyenne annuelle peut dépasser 20 (formule C du
+  /// semestre). Elles sont exclues de la moyenne générale, du taux de réussite et
+  /// du palmarès : mélanger des moyennes sur 20 et au-delà n'aurait pas de sens.
+  final List<String> classesHorsEchelle;
 
   /// Calendrier général (classes sans cycle). Les autres classes ont le leur,
   /// dans [SyntheseClasse.calendrier].
@@ -371,19 +396,29 @@ SyntheseEtablissement synthetiserEtablissement(
   var nbEvalues = 0;
   var nbAdmis = 0;
 
+  final horsEchelle = <String>[];
   for (final c in calculs) {
     final resultats = c.resultats(annee);
+    final applicable = !c.echelleDepassable(annee);
+    if (!applicable) horsEchelle.add(c.classe.classe.nom);
     classes.add(SyntheseClasse(
       classe: c.classe,
       calendrier: c.calendrier,
+      horsEchelle: !applicable,
       moyennesPeriodes: [
         for (final p in c.calendrier.periodes) c.stats(Portee.periode(p)).moyenneClasse,
       ],
       moyennesMensuelles: [
         for (final m in moisScolaires) c.stats(Portee.mois(m)).moyenneClasse,
       ],
-      annee: calculerStats(eleves: c.donnees, resultats: resultats, config: config),
+      annee: calculerStats(
+        eleves: c.donnees,
+        resultats: resultats,
+        config: config,
+        seuilsApplicables: applicable,
+      ),
     ));
+    if (!applicable) continue;
     final actifs = {
       for (final d in c.donnees)
         if (d.actif) d.inscriptionId,
@@ -435,5 +470,6 @@ SyntheseEtablissement synthetiserEtablissement(
     nbEvalues: nbEvalues,
     nbAdmis: nbAdmis,
     meilleurs: meilleurs,
+    classesHorsEchelle: horsEchelle,
   );
 }

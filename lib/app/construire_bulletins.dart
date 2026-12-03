@@ -267,6 +267,7 @@ List<Bulletin> construireBulletins({
           mention: r.mention,
           decision: r.decision,
           incomplet: r.incomplet,
+          horsEchelle: calcul.echelleDepassable(portee),
           appreciation: _premierNonVide(avis?.appreciation, auto.generales[e.inscriptionId]),
           decisionConseil: avis?.decision ?? '',
           periodes: [

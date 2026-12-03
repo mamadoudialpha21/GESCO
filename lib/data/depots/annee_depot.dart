@@ -58,7 +58,8 @@ class AnneeDepot {
   /// - La toute première année créée devient automatiquement l'année active.
   /// - Si [copierDepuisAnneeId] est fourni, les classes, les matières, les
   ///   coefficients, les seuils et le calendrier de cette année sont recopiés (jamais les
-  ///   élèves ni les notes).
+  ///   élèves ni les notes). La formule du semestre n'est pas recopiée : la nouvelle
+  ///   année repart de la formule A.
   /// - Si [activer] est vrai, la nouvelle année devient l'année active.
   ///
   /// Tout ou rien : en cas d'erreur, rien n'est créé.
@@ -96,9 +97,11 @@ class AnneeDepot {
           whereArgs: [copierDepuisAnneeId],
         );
         if (source.isNotEmpty) {
+          // Les seuils et les règles sont copiés ; la formule du semestre
+          // revient à la valeur par défaut des nouvelles années (formule A).
           config = ConfigResultats.fromJsonString(
             source.first['json'] as String,
-          );
+          ).avecRegles(formuleSemestre: ConfigResultats.defaut.formuleSemestre);
         }
       }
 

@@ -15,6 +15,7 @@ import '../../domain/moteur_resultats.dart';
 import '../../domain/periodes.dart';
 import '../../domain/saisie_note.dart';
 import '../../domain/statistiques.dart';
+import '../commun/composants.dart';
 import '../theme.dart';
 import 'periode.dart';
 
@@ -491,6 +492,14 @@ class _GrilleNotesState extends State<GrilleNotes> {
     return 'coef ${formaterCoefficient(valeur)}${h.constantSur(mois) ? '' : '*'}';
   }
 
+  /// Formule C : les moyennes de semestre et d'année peuvent dépasser 20, aucun
+  /// seuil ni code couleur ne s'y applique.
+  bool get _echelleDepassable => moyennesPeuventDepasserVingt(
+        widget.config,
+        widget.calendrier,
+        widget.periode.portee(widget.calendrier),
+      );
+
   List<_Colonne> _colonnes(MoteurResultats moteur) {
     final p = widget.periode;
     final colonnes = <_Colonne>[];
@@ -584,6 +593,7 @@ class _GrilleNotesState extends State<GrilleNotes> {
       eleves: donnees,
       resultats: resultats,
       config: widget.config,
+      seuilsApplicables: !_echelleDepassable,
     );
     final colonnesBase = _colonnes(moteur);
     final largeurBase = colonnesBase.fold<double>(0, (s, c) => s + c.largeur);
@@ -600,6 +610,14 @@ class _GrilleNotesState extends State<GrilleNotes> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_echelleDepassable)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: BandeauAvertissement(
+              FormuleSemestre.avertissementEchelle,
+              key: Key('avertissement_echelle'),
+            ),
+          ),
         _BandeauResume(
           periode: p,
           stats: stats,
@@ -996,13 +1014,14 @@ class _GrilleNotesState extends State<GrilleNotes> {
     if (valeur == null) {
       return const Text('—', style: TextStyle(color: CouleursGesco.gris));
     }
-    final niveau = widget.config.niveau(valeur);
+    // null : moyenne qui peut dépasser 20 (formule C), sans code couleur.
+    final niveau = _echelleDepassable ? null : widget.config.niveau(valeur);
     final texte = Text(
       formaterCentiemes(valeur),
       style: TextStyle(
         fontWeight: FontWeight.w700,
         fontSize: col.estMoyenne ? 14.5 : 13.5,
-        color: couleurNiveau(niveau),
+        color: niveau == null ? CouleursGesco.texte : couleurNiveau(niveau),
       ),
     );
     if (!col.estMoyenne) return texte;
@@ -1017,7 +1036,7 @@ class _GrilleNotesState extends State<GrilleNotes> {
             key: Key('moyenne_$l'),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: fondNiveau(niveau),
+              color: niveau == null ? CouleursGesco.grisClair : fondNiveau(niveau),
               borderRadius: BorderRadius.circular(8),
             ),
             child: texte,
@@ -1104,7 +1123,9 @@ class _GrilleNotesState extends State<GrilleNotes> {
       style: TextStyle(
         fontWeight: FontWeight.w700,
         fontSize: 13.5,
-        color: couleurNiveau(widget.config.niveau(moyenne)),
+        color: _echelleDepassable
+            ? CouleursGesco.texte
+            : couleurNiveau(widget.config.niveau(moyenne)),
       ),
     );
   }
@@ -1306,7 +1327,9 @@ class _BandeauResume extends StatelessWidget {
               ),
               _Pastille(
                 'Admis',
-                stats.evalues == 0 ? '—' : '${stats.admis} sur ${stats.evalues}',
+                stats.evalues == 0 || !stats.seuilsApplicables
+                    ? '—'
+                    : '${stats.admis} sur ${stats.evalues}',
               ),
               _Pastille(
                 'Taux de réussite',

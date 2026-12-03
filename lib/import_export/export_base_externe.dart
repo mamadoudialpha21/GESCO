@@ -15,6 +15,7 @@ import 'dart:convert';
 import '../app/calcul_classe.dart';
 import '../data/modeles_donnees.dart';
 import '../domain/calendrier.dart';
+import '../domain/modeles.dart';
 import '../domain/periodes.dart';
 import '../tableur/classeur.dart';
 import 'modele_export.dart';
@@ -219,7 +220,7 @@ String _cleMethode(MethodeCalcul m) => switch (m) {
       MethodeCalcul.moyenneDesMois => 'moyenne_des_mois',
     };
 
-String _formuleMethode(Calendrier c) => switch (c.methode) {
+String _formuleMethode(Calendrier c, FormuleSemestre formule) => switch (c.methode) {
       MethodeCalcul.compositions =>
         'Moyenne d\'une composition = somme des notes de la composition ÷ nombre de '
             'matières. Note finale = somme des moyennes des compositions ÷ nombre de '
@@ -227,11 +228,23 @@ String _formuleMethode(Calendrier c) => switch (c.methode) {
       MethodeCalcul.semestresCompo =>
         'Moyenne d\'un mois = somme des notes ÷ nombre de matières. Janvier est la '
             'composition 1 et juin la composition 2. Moyenne d\'un semestre = '
-            '(2 × composition + moyenne des autres mois du semestre) ÷ 3. '
+            '${_formuleSemestre(formule)} '
             'Moyenne de l\'année = (semestre 1 + semestre 2) ÷ 2.',
       MethodeCalcul.moyenneDesMois =>
         'Moyenne d\'une période = moyenne de ses moyennes mensuelles. Moyenne de '
             'l\'année = moyenne des moyennes des périodes.',
+    };
+
+/// La formule du semestre choisie pour l'année (Paramètres > Résultats).
+String _formuleSemestre(FormuleSemestre f) => switch (f) {
+      FormuleSemestre.a =>
+        '(2 × composition + moyenne des autres mois du semestre) ÷ 3 (formule A).',
+      FormuleSemestre.b =>
+        '(2 × composition + somme des autres mois du semestre) ÷ 5 au semestre 1 '
+            'et ÷ 6 au semestre 2 (formule B).',
+      FormuleSemestre.c =>
+        '(2 × composition + somme des autres mois du semestre) ÷ 3 (formule C : '
+            'la moyenne peut dépasser 20 ; elle n\'est pas tronquée).',
     };
 
 int _oui(bool b) => b ? 1 : 0;
@@ -543,8 +556,10 @@ PaquetEchange construirePaquetEchange({
 
   // ---- méthodes de calcul et périodes, une fois par cycle
   final parCycle = <String, Calendrier>{};
+  final formuleParCycle = <String, FormuleSemestre>{};
   for (final c in calculs) {
     parCycle.putIfAbsent(_cleCycle(c), () => c.calendrier);
+    formuleParCycle.putIfAbsent(_cleCycle(c), () => c.config.formuleSemestre);
   }
   final tableMethodes = TableEchange(
     nom: 'methodes_calcul',
@@ -563,7 +578,7 @@ PaquetEchange construirePaquetEchange({
           _cleMethode(e.value.methode),
           e.value.descriptionCourte,
           _oui(e.value.ponderee),
-          _formuleMethode(e.value),
+          _formuleMethode(e.value, formuleParCycle[e.key] ?? FormuleSemestre.a),
         ],
     ],
   );

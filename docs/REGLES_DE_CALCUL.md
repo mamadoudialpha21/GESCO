@@ -111,29 +111,27 @@ méthode « Ancienne méthode » (moyenne des mois) reste disponible par cycle.
     (règle 8 si les coefficients diffèrent).
 30. **Janvier = composition 1, juin = composition 2** : leur moyenne mensuelle est
     la moyenne de la composition.
-31. **Semestre 1** = (2 × composition 1 + moyenne des mois d'octobre, novembre et
-    décembre) ÷ 3. **Semestre 2** = (2 × composition 2 + moyenne des mois de
-    février, mars, avril et mai) ÷ 3.
+31. **Semestre 1** = octobre, novembre, décembre + composition 1 (janvier).
+    **Semestre 2** = février, mars, avril, mai + composition 2 (juin). La composition
+    compte double. La formule exacte se choisit **par année scolaire** (règles 54 à
+    63) ; par défaut, la formule A : (2 × composition + moyenne des autres mois) ÷ 3.
 32. **Année = (semestre 1 + semestre 2) ÷ 2.**
 33. Classements possibles : par mois, par semestre, pour l'année ; bulletins par
     semestre et annuel, pour un élève ou toute la classe.
 
-### Interprétation à valider ⚠
+### Formule du semestre : le choix de l'établissement
 
-34. La demande décrit le semestre comme « composition × 2 + la **somme** des
-    moyennes des mois, le tout divisé par 3 ». Pris à la lettre, ce calcul
-    dépasserait 20 (trois mois de 15 donneraient (30 + 45) ÷ 3 = 25). GESCO
-    applique donc : **(2 × composition + moyenne des autres mois) ÷ 3**, où « moyenne
-    des autres mois » est la moyenne de leurs moyennes mensuelles, arrondie à 2
-    décimales avant d'être combinée. Le semestre reste ainsi sur 20, et la
-    composition compte deux fois plus qu'un ensemble de mois. Exemple : composition
-    18 ; octobre 14, novembre 15,33, décembre 16 → moyenne des mois 15,11 →
-    semestre 1 = (36 + 15,11) ÷ 3 = 17,04.
-35. Un mois sans aucune note est ignoré dans la moyenne des autres mois. Si la
-    composition manque, le semestre est la moyenne des autres mois seule ; si
-    tous les autres mois manquent, c'est la composition seule. Dans les deux cas
-    le résultat est marqué **incomplet**. L'option « Exiger tous les mois pour calculer
-    une période » (Paramètres > Résultats) supprime la moyenne tant qu'il manque une partie.
+34. La demande décrit le semestre comme « composition × 2 + la somme des moyennes des
+    mois, le tout divisé par 3 ». Pris à la lettre, ce calcul dépasse 20. Trois
+    formules sont donc proposées, au choix pour chaque année scolaire (règles 54 à
+    63). **L'établissement a choisi la formule A comme valeur par défaut.**
+    Exemple de contrôle, utilisé dans les tests : composition 18 ; octobre 14,
+    novembre 15,33, décembre 16 → somme des autres mois 45,33, moyenne 15,11 →
+    **A = 17,04 ; B = 16,27 ; C = 27,11**.
+35. Notes manquantes : jamais comptées pour zéro. Voir la règle 57 (formules A et B)
+    et la règle 58 (formule C). L'option « Exiger tous les mois pour calculer une
+    période » (Paramètres > Résultats) supprime la moyenne tant qu'il manque une
+    partie, avec n'importe quelle formule.
 36. **Pondération** : par défaut les moyennes sont pondérées par les coefficients
     (identique à « somme des notes ÷ nombre de matières » quand tous valent 1).
     L'option « moyenne simple » ignore les coefficients (Paramètres > Périodes,
@@ -253,3 +251,86 @@ méthode « Ancienne méthode » (moyenne des mois) reste disponible par cycle.
     « archivée à partir d'un mois futur » est cachée de la liste par défaut des
     matières (son état courant est celui de juin) alors qu'elle reste attendue
     jusque-là : le filtre « Matières archivées » la montre, avec son mois d'archivage.
+
+### Formule du semestre : réglage par année scolaire
+
+54. **Réglage** : Paramètres > Résultats > « Formule de la moyenne de semestre
+    (collège et lycée) », propre à chaque année scolaire. Trois options, avec
+    p = poids de la composition (2 par défaut) :
+    * **A** : (p × composition + moyenne des autres mois) ÷ (p + 1), la moyenne des
+      autres mois étant arrondie à 2 décimales avant d'être combinée. Reste sur 20.
+      C'est la formule appliquée par GESCO jusqu'ici.
+    * **B** : (p × composition + somme des autres mois) ÷ (p + nombre d'autres mois),
+      soit ÷ 5 au semestre 1 (3 autres mois) et ÷ 6 au semestre 2 (4 autres mois).
+      Reste sur 20.
+    * **C** : (p × composition + somme des autres mois) ÷ (p + 1), soit ÷ 3 : la
+      formule littérale de la demande. Peut dépasser 20 : jusqu'à 33,33 au semestre 1
+      et 40,00 au semestre 2 (règle 59).
+    Dans les trois cas, l'année = (semestre 1 + semestre 2) ÷ 2, calculée à partir des
+    moyennes de semestre arrondies (règle 11), et la moyenne d'un mois ne change pas.
+    La formule s'applique aussi à la note de chaque matière.
+55. **Valeur par défaut** : la formule A. Les années déjà créées restent en A (leur
+    configuration ne contient pas ce réglage ; aucune migration, aucune donnée
+    modifiée). Une **nouvelle année** repart de A, même quand elle copie les classes
+    et les seuils de l'année précédente : la formule n'est pas recopiée.
+56. **Changement et année archivée** : changer la formule demande une confirmation
+    qui rappelle que les moyennes de semestre et d'année, les bulletins, les rangs et
+    les statistiques de l'année sont recalculés (aucune note n'est modifiée ; le
+    retour à l'ancienne formule est possible). Le changement est inscrit au journal
+    (« formule du semestre : A → B »). **Une année archivée n'est jamais modifiée** :
+    l'enregistrement de ses seuils, de ses règles de calcul et de sa formule est
+    refusé par la base de données, et l'écran est en lecture seule. Pour changer, il
+    faut d'abord rouvrir l'année (Paramètres > Années scolaires).
+57. **Formules A et B, parties manquantes** : une composition ou un mois sans note
+    (non saisi, absent) n'est jamais un zéro. Formule A : moyenne des mois présents ;
+    composition absente → moyenne des autres mois ; autres mois absents →
+    composition seule. Formule B : les parties présentes sont pondérées (poids p pour
+    la composition, 1 pour chaque mois présent), donc le diviseur est p + nombre de
+    mois présents (exemple : octobre 13, décembre 14, composition 17 → (34 + 27) ÷ 4 =
+    15,25, et non ÷ 5) ; composition absente → moyenne des mois présents ;
+    mois absents → composition seule. Dans tous ces cas le résultat est marqué
+    **incomplet**.
+58. **Formule C, parties manquantes** : le diviseur est fixe ; une partie absente
+    reviendrait à la compter pour zéro. Il n'y a donc de moyenne de semestre que si
+    la composition **et** tous les autres mois ont une moyenne ; sinon la moyenne est
+    vide (« — »), le semestre est incomplet, et l'année se calcule sur les semestres
+    disponibles comme pour les autres formules.
+59. **Formule C : moyennes au-delà de 20.** Pour les semestres et l'année d'une classe
+    de collège ou de lycée, GESCO **ne tronque rien** et n'applique **ni mention, ni
+    décision, ni seuil d'admission de 10/20, ni code couleur, ni nombre d'admis, ni
+    taux de réussite, ni appréciation automatique** : ces seuils sont définis pour des
+    moyennes sur 20, et les appliquer en silence donnerait des résultats faux (tout
+    élève « admis » ou « excellent » par construction). Le **rang** est conservé : il
+    ne dépend que de l'ordre des moyennes. Les mois, les compositions du primaire et de
+    la maternelle et les calendriers sans composition ne sont pas concernés. Un
+    **avertissement visible** est affiché : page Résultats (élèves et classes), grille
+    de notes, tableau de bord, appréciations, bulletin (la moyenne s'imprime sans
+    « / 20 », avec une note : « la moyenne peut dépasser 20 ; aucune mention ni décision
+    n'est calculée »). La décision et l'appréciation du conseil de classe peuvent
+    toujours être saisies à la main.
+60. **Établissement et exports avec la formule C** : une classe dont la moyenne annuelle
+    peut dépasser 20 est exclue de la moyenne générale, du taux de réussite, du nombre
+    d'admis et du palmarès de l'établissement (mélanger des moyennes sur 20 et
+    au-delà n'a pas de sens) ; le tableau de bord la liste. Exports Excel : les
+    colonnes admis / non admis / taux de la classe valent « — », la classe n'entre pas
+    dans les agrégats, et les listes d'admis et de non admis ne la contiennent pas (l'en-tête
+    la nomme). L'échange avec une autre base écrit la formule de l'année dans la
+    description de la méthode de calcul.
+61. **Tests (résultats attendus calculés à la main)** :
+    `test/domain/formule_semestre_test.dart` (les trois formules, exemple de
+    contrôle 17,04 / 16,27 / 27,11, deux semestres et année, valeurs maximales, notes
+    manquantes, échelle, rangs, statistiques), `test/app/formule_semestre_calcul_test.dart`
+    (base de données → moyennes, statistiques, classement, établissement,
+    appréciations, bulletins), `test/data/formule_semestre_depot_test.dart` (défaut A,
+    anciennes années, nouvelle année, verrou d'année archivée, journal),
+    `test/ui/formule_semestre_ui_test.dart` (écran de réglage, page Résultats).
+62. ⚠ **Limites** : le texte exact imprimé dans le PDF du bulletin n'est pas relu par un
+    test (seuls la moyenne imprimée et la note, produites par `Bulletin.moyenneImprimee`
+    et `Bulletin.noteHorsEchelle`, sont testées, et la génération du PDF) ; l'aspect
+    à l'impression reste à vérifier à la main (`docs/VERIFICATION_MANUELLE.md`). Les
+    avertissements de la grille de notes, du tableau de bord et de l'écran des
+    appréciations ne sont pas couverts par un test d'écran (leur logique l'est :
+    `echelleDepassable`, appréciations vides, établissement).
+63. Changer de formule sur l'année courante recalcule immédiatement tout (les
+    résultats ne sont jamais stockés : règle 3) ; les bulletins déjà exportés en PDF ne
+    changent pas, il faut les générer de nouveau.

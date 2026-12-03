@@ -39,7 +39,13 @@ const int _maxMatieresCitees = 2;
 
 /// Rédige l'appréciation générale et celle de chaque matière de tous les
 /// élèves actifs de la classe qui ont une moyenne (ou une note).
+///
+/// Formule C : les moyennes de semestre et d'année peuvent dépasser 20. Comparer
+/// ces valeurs aux seuils sur 20 donnerait des appréciations fausses (un 27/20
+/// serait « excellent » par construction) : aucune appréciation n'est rédigée
+/// pour ces étendues, GESCO n'applique pas en silence le seuil de 10/20.
 AppreciationsGenerees genererAppreciations(CalculClasse calcul, Portee portee) {
+  if (calcul.echelleDepassable(portee)) return const AppreciationsGenerees();
   final config = calcul.config;
   final resultats = {for (final r in calcul.resultats(portee)) r.inscriptionId: r};
   final precedente = porteePrecedente(calcul.calendrier, portee);

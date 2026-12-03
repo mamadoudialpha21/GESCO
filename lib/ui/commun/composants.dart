@@ -148,3 +148,32 @@ class TitreSection extends StatelessWidget {
     );
   }
 }
+
+/// Bandeau d'avertissement orange : une information à lire avant de se fier aux
+/// chiffres affichés en dessous.
+class BandeauAvertissement extends StatelessWidget {
+  const BandeauAvertissement(this.texte, {super.key});
+
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: CouleursGesco.orangeClair,
+        border: Border.all(color: CouleursGesco.orange),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: CouleursGesco.orange, size: 22),
+          const SizedBox(width: 10),
+          Expanded(child: Text(texte)),
+        ],
+      ),
+    );
+  }
+}

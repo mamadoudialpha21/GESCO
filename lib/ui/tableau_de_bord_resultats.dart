@@ -79,6 +79,17 @@ class SectionResultats extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
+        if (synthese.classesHorsEchelle.isNotEmpty) ...[
+          BandeauAvertissement(
+            'Formule C du semestre : la moyenne de l\'année de '
+            '${synthese.classesHorsEchelle.join(', ')} peut dépasser 20. Ces '
+            'classes n\'entrent ni dans la moyenne générale, ni dans le taux de '
+            'réussite, ni dans le palmarès, et aucun code couleur ni seuil de '
+            'réussite ne leur est appliqué.',
+            key: Key('dash_avertissement_echelle'),
+          ),
+          const SizedBox(height: 12),
+        ],
         Wrap(
           spacing: 16,
           runSpacing: 12,
@@ -204,14 +215,17 @@ class _CarteMoyennesClasses extends StatelessWidget {
         );
     Widget titre(String t) =>
         Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13));
-    Widget moyenne(int? valeur, String cle, {bool gras = false}) => Text(
+    // « neutre » : moyenne qui peut dépasser 20 (formule C), sans code couleur.
+    Widget moyenne(int? valeur, String cle, {bool gras = false, bool neutre = false}) => Text(
           formaterCentiemes(valeur),
           key: Key(cle),
           style: TextStyle(
             fontWeight: gras ? FontWeight.w700 : FontWeight.w500,
             color: valeur == null
                 ? CouleursGesco.gris
-                : couleurNiveau(synthese.config.niveau(valeur)),
+                : neutre
+                    ? CouleursGesco.texte
+                    : couleurNiveau(synthese.config.niveau(valeur)),
           ),
         );
 
@@ -250,11 +264,20 @@ class _CarteMoyennesClasses extends StatelessWidget {
               ),
               for (var i = 0; i < periodes.length; i++)
                 cellule(
-                  moyenne(c.moyennesPeriodes[i], 'dash_periode_${c.classe.classe.id}_${periodes[i].cle}'),
+                  moyenne(
+                    c.moyennesPeriodes[i],
+                    'dash_periode_${c.classe.classe.id}_${periodes[i].cle}',
+                    neutre: c.horsEchelle,
+                  ),
                   flex: 2,
                 ),
               cellule(
-                moyenne(c.annee.moyenneClasse, 'dash_annee_${c.classe.classe.id}', gras: true),
+                moyenne(
+                  c.annee.moyenneClasse,
+                  'dash_annee_${c.classe.classe.id}',
+                  gras: true,
+                  neutre: c.horsEchelle,
+                ),
                 flex: 2,
               ),
               cellule(

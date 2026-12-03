@@ -80,6 +80,7 @@ Bulletin bulletinExemple({
   bool avecAppreciationGenerale = true,
   bool avecMoyenne = true,
   bool incomplet = false,
+  bool horsEchelle = false,
   String nom = 'DIALLO',
   String prenom = 'Aminata',
   String sexe = 'F',
@@ -134,6 +135,7 @@ Bulletin bulletinExemple({
     mention: avecMoyenne ? 'Assez bien' : '',
     decision: avecMoyenne ? 'Admis(e)' : '',
     incomplet: incomplet,
+    horsEchelle: horsEchelle,
     appreciation: avecAppreciationGenerale
         ? 'Élève sérieuse, dont les résultats sont encourageants. '
             'Elle doit poursuivre ses efforts en mathématiques et en sciences.'

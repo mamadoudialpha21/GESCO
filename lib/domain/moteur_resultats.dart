@@ -10,9 +10,15 @@
 /// - période (trimestre, semestre, séquence) = moyenne des moyennes
 ///   mensuelles disponibles de ses mois ; année = moyenne des moyennes de
 ///   périodes disponibles ;
-/// - période avec composition (semestres du collège et du lycée) :
-///   (poids × composition + moyenne des autres mois) ÷ (poids + 1), la moyenne
-///   des autres mois étant arrondie avant d'être combinée ;
+/// - période avec composition (semestres du collège et du lycée), selon la
+///   formule choisie pour l'année ([FormuleSemestre]) :
+///   A : (poids × composition + moyenne des autres mois) ÷ (poids + 1), la
+///   moyenne des autres mois étant arrondie avant d'être combinée ;
+///   B : (poids × composition + somme des autres mois) ÷ (poids + nombre
+///   d'autres mois) ; reste sur 20 ;
+///   C : (poids × composition + somme des autres mois) ÷ (poids + 1) ; peut
+///   dépasser 20, n'est jamais tronquée, et ne reçoit ni mention, ni décision
+///   (voir [MoteurResultats.echelleDepassable]) ;
 /// - compositions (maternelle, primaire) : chaque composition est un mois ;
 ///   la note finale est la moyenne des moyennes des compositions ;
 /// - avec un calendrier « moyenne simple » ([Calendrier.ponderee] faux), les
@@ -100,6 +106,21 @@ Map<int, int> calculerRangs(Map<int, int?> moyennes) {
     rangs[valides[i].key] = rangCourant;
   }
   return rangs;
+}
+
+/// Vrai quand une moyenne de [portee] n'est pas sur 20 : formule C du semestre
+/// ([FormuleSemestre.c]), pour un semestre (période avec composition) ou pour
+/// l'année qui en contient un. Sert aux écrans qui n'ont pas de moteur sous la
+/// main ; voir [MoteurResultats.echelleDepassable].
+bool moyennesPeuventDepasserVingt(
+  ConfigResultats config,
+  Calendrier calendrier,
+  Portee portee,
+) {
+  if (config.formuleSemestre != FormuleSemestre.c || portee.estMois) return false;
+  bool avecCompo(PeriodeScolaire p) => p.moisCompo != null && p.mois.contains(p.moisCompo);
+  if (portee.estPeriode) return avecCompo(portee.periodeChoisie!);
+  return calendrier.periodes.any(avecCompo);
 }
 
 class MoteurResultats {
@@ -215,19 +236,51 @@ class MoteurResultats {
     return _moyenneDe(valeurs);
   }
 
-  /// Combine la composition et la moyenne des autres mois. Une partie absente
-  /// est ignorée (le résultat reste calculé, et signalé incomplet ailleurs) ;
-  /// avec « période complète exigée », il n'y a pas de moyenne.
+  /// Combine la composition et les autres mois selon la formule de l'année.
+  ///
+  /// Formules A et B : une partie absente est ignorée (le résultat reste
+  /// calculé, et signalé incomplet ailleurs ; jamais comptée pour zéro) ; avec
+  /// « période complète exigée », il n'y a pas de moyenne. En B, les parties
+  /// présentes sont pondérées (poids pour la composition, 1 pour chaque autre
+  /// mois) : avec tous les mois, c'est ÷ 5 au semestre 1 et ÷ 6 au semestre 2.
+  ///
+  /// Formule C : le diviseur est fixe, donc une partie absente reviendrait à la
+  /// compter pour zéro. Il n'y a de moyenne que si la composition et tous les
+  /// autres mois en ont une.
   int? _combinerCompo(int? compo, List<int?> autres, int poids) {
-    if (config.exigerPeriodeComplete && (compo == null || autres.any((v) => v == null))) {
+    final presents = [for (final v in autres) if (v != null) v];
+    final complet = compo != null && presents.length == autres.length;
+    if ((config.exigerPeriodeComplete || config.formuleSemestre == FormuleSemestre.c) &&
+        !complet) {
       return null;
     }
-    final moyenneAutres = _moyenneDe([for (final v in autres) if (v != null) v]);
-    if (compo != null && moyenneAutres != null) {
-      return divisionArrondie(poids * compo + moyenneAutres, poids + 1);
+    final somme = presents.fold(0, (a, b) => a + b);
+    switch (config.formuleSemestre) {
+      case FormuleSemestre.a:
+        final moyenneAutres = _moyenneDe(presents);
+        if (compo != null && moyenneAutres != null) {
+          return divisionArrondie(poids * compo + moyenneAutres, poids + 1);
+        }
+        return compo ?? moyenneAutres;
+      case FormuleSemestre.b:
+        if (compo != null && presents.isNotEmpty) {
+          return divisionArrondie(poids * compo + somme, poids + presents.length);
+        }
+        return compo ?? _moyenneDe(presents);
+      case FormuleSemestre.c:
+        // Sans autre mois, il n'y a rien à additionner : la composition seule.
+        if (presents.isEmpty) return compo;
+        return divisionArrondie(poids * compo! + somme, poids + 1);
     }
-    return compo ?? moyenneAutres;
   }
+
+  /// Vrai quand une moyenne de [portee] n'est pas sur 20 : formule C, pour un
+  /// semestre (période avec composition) ou pour l'année qui en contient un.
+  /// Pour ces étendues, GESCO ne tronque rien et n'applique ni mention, ni
+  /// décision, ni seuil d'admission, ni code couleur : ces seuils sont définis
+  /// pour des moyennes sur 20.
+  bool echelleDepassable(Portee portee) =>
+      moyennesPeuventDepasserVingt(config, calendrier, portee);
 
   /// Vrai s'il manque des notes dans l'étendue : un mois sans moyenne ou
   /// incomplet, ou une période incomplète pour l'année.
@@ -283,6 +336,7 @@ class MoteurResultats {
       moyenne: (e) => moyenne(e, portee),
       incomplet: (e) => incomplet(e, portee),
       annuel: portee.annuelle,
+      seuilsApplicables: !echelleDepassable(portee),
     );
   }
 
@@ -350,6 +404,7 @@ class MoteurResultats {
     required int? Function(DonneesEleve) moyenne,
     required bool Function(DonneesEleve) incomplet,
     required bool annuel,
+    required bool seuilsApplicables,
   }) {
     final moyennes = <int, int?>{
       for (final e in eleves) e.inscriptionId: moyenne(e),
@@ -369,6 +424,7 @@ class MoteurResultats {
           rangs[e.inscriptionId],
           incomplet(e),
           annuel: annuel,
+          seuilsApplicables: seuilsApplicables,
         ),
     ];
   }
@@ -379,13 +435,15 @@ class MoteurResultats {
     int? rang,
     bool incomplet, {
     required bool annuel,
+    required bool seuilsApplicables,
   }) {
     return ResultatEleve(
       inscriptionId: eleve.inscriptionId,
       moyenne: moyenne,
       rang: rang,
-      mention: moyenne == null ? '' : config.mention(moyenne),
-      decision: moyenne == null
+      // Moyenne qui peut dépasser 20 (formule C) : aucun seuil n'est appliqué.
+      mention: moyenne == null || !seuilsApplicables ? '' : config.mention(moyenne),
+      decision: moyenne == null || !seuilsApplicables
           ? ''
           : (annuel
               ? config.decisionAnnee(moyenne)
