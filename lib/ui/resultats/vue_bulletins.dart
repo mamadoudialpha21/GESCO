@@ -465,11 +465,12 @@ class _CarteDernier extends StatelessWidget {
                 chemin: document.chemin,
                 titre: document.description,
               ),
-              BoutonPartager(
-                key: const Key('partager_dernier'),
-                chemin: document.chemin,
-                titre: document.description,
-              ),
+              if (Plateforme.courante.peutPartager)
+                BoutonPartager(
+                  key: const Key('partager_dernier'),
+                  chemin: document.chemin,
+                  titre: document.description,
+                ),
               if (Plateforme.courante.peutOuvrirDossier)
                 OutlinedButton.icon(
                   key: const Key('ouvrir_dossier'),

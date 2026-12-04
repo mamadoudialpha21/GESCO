@@ -13,6 +13,7 @@ import '../../documents/pdf_fiche_notes.dart';
 import '../../documents/polices_pdf.dart';
 import '../../documents/styles_bulletin.dart';
 import '../../domain/permissions.dart';
+import '../../platform/plateforme.dart';
 import '../commun/actions_fichier.dart';
 import '../commun/choix.dart';
 import '../commun/composants.dart';
@@ -456,11 +457,12 @@ class _DialogueFicheNotesState extends State<DialogueFicheNotes> {
                       chemin: _produit!.chemin,
                       titre: _produit!.description,
                     ),
-                    BoutonPartager(
-                      key: const Key('fiche_partager'),
-                      chemin: _produit!.chemin,
-                      titre: _produit!.description,
-                    ),
+                    if (Plateforme.courante.peutPartager)
+                      BoutonPartager(
+                        key: const Key('fiche_partager'),
+                        chemin: _produit!.chemin,
+                        titre: _produit!.description,
+                      ),
                   ],
                 ),
               ],

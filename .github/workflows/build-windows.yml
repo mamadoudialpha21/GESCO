@@ -167,7 +167,8 @@ jobs:
 
   android:
     name: Compilation de l'APK Android
-    needs: tests
+    # TEMPORAIRE (mise au point de la compilation Android) : tâche lancée en
+    # parallèle des tests. À remettre en « needs: tests » une fois l'APK validé.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

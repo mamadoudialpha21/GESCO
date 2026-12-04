@@ -107,7 +107,7 @@ class CarteProduit extends StatelessWidget {
                   icon: const Icon(Icons.table_chart_outlined, size: 18),
                   label: const Text('Ouvrir le fichier'),
                 ),
-              if (produit.chemins.length == 1)
+              if (produit.chemins.length == 1 && Plateforme.courante.peutPartager)
                 BoutonPartager(
                   key: Key('${prefixe}_partager_fichier'),
                   chemin: produit.chemins.first,

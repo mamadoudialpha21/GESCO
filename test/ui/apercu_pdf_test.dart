@@ -91,13 +91,29 @@ void main() {
     );
   }
 
-  testWidgets('affiche chaque page du PDF enregistré', (tester) async {
+  testWidgets('affiche chaque page du PDF enregistré, dans l\'ordre', (tester) async {
     final impression = _ImpressionFausse(pages: 3);
     await afficher(tester, impression: impression);
-    await attendre(tester, find.byKey(const Key('apercu_page_2')));
+    await attendre(tester, find.byKey(const Key('apercu_page_0')));
+    // Les images sont décodées : chaque page prend toute la largeur.
+    for (var i = 0; i < 50 && tester.getSize(find.byKey(const Key('apercu_page_0'))).height < 100; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.byKey(const Key('apercu_page_0')), findsOneWidget);
-    expect(find.byKey(const Key('apercu_page_1')), findsOneWidget);
     expect(find.text('Aperçu · Bulletins 10e A'), findsOneWidget);
+
+    // La liste ne construit que les pages proches de l'écran : on descend
+    // jusqu'à la troisième.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('apercu_page_2')),
+      500,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('apercu_pages')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.byKey(const Key('apercu_page_2')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

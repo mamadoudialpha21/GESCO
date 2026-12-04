@@ -15,6 +15,7 @@ import '../../domain/moteur_resultats.dart';
 import '../../domain/periodes.dart';
 import '../../domain/saisie_note.dart';
 import '../../domain/statistiques.dart';
+import '../../platform/plateforme.dart';
 import '../commun/composants.dart';
 import '../theme.dart';
 import 'periode.dart';
@@ -41,6 +42,13 @@ int _centiemesAffiches(Saisie s, int bareme) {
 enum _Statut { repos, enCours, enregistre, erreur }
 
 const double _largeurNom = 168;
+
+/// Colonne des noms plus étroite quand la place manque (téléphone).
+const double _largeurNomEtroite = 120;
+const double _seuilTableauEtroit = 520;
+
+double _largeurNomPour(double largeurTableau) =>
+    largeurTableau < _seuilTableauEtroit ? _largeurNomEtroite : _largeurNom;
 const double _largeurMatiere = 76;
 const double _hauteurLigne = 54;
 const double _hauteurEntete = 58;
@@ -160,6 +168,11 @@ class _GrilleNotesState extends State<GrilleNotes> {
   final ScrollController _vertical = ScrollController();
   final ScrollController _horizontal = ScrollController();
   final ScrollController _horizontalEntete = ScrollController();
+
+  /// Téléphone ou tablette : clavier numérique et boutons « Absent »,
+  /// « Dispensé », « Effacer » sous le tableau (le clavier numérique n'a pas
+  /// de lettres).
+  bool get _modeTactile => Plateforme.courante.estMobile;
 
   /// Case en cours de modification (ligne = élève, colonne = matière).
   int? _ligne;
@@ -641,7 +654,8 @@ class _GrilleNotesState extends State<GrilleNotes> {
                 builder: (context, contraintes) {
                   // Si le tableau est plus étroit que l'écran, les colonnes
                   // s'élargissent pour le remplir ; sinon il défile.
-                  final disponible = contraintes.maxWidth - _largeurNom;
+                  final largeurNom = _largeurNomPour(contraintes.maxWidth);
+                  final disponible = contraintes.maxWidth - largeurNom;
                   final facteur =
                       disponible > largeurBase ? disponible / largeurBase : 1.0;
                   final colonnes = facteur == 1.0
@@ -650,7 +664,7 @@ class _GrilleNotesState extends State<GrilleNotes> {
                   final largeurTotale = largeurBase * facteur;
                   return Column(
                 children: [
-                  _entete(colonnes),
+                  _entete(colonnes, largeurNom),
                   const Divider(height: 1),
                   Expanded(
                     child: Scrollbar(
@@ -661,12 +675,12 @@ class _GrilleNotesState extends State<GrilleNotes> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SizedBox(
-                              width: _largeurNom,
+                              width: largeurNom,
                               child: Column(
                                 children: [
                                   for (var l = 0; l < widget.eleves.length; l++)
-                                    _caseNom(widget.eleves[l]),
-                                  _caseNomPied(),
+                                    _caseNom(widget.eleves[l], largeurNom),
+                                  _caseNomPied(largeurNom),
                                 ],
                               ),
                             ),
@@ -704,8 +718,25 @@ class _GrilleNotesState extends State<GrilleNotes> {
             ),
           ),
         ),
+        if (_modeTactile && _ligne != null && _colonne != null)
+          _BarreSaisieTactile(
+            titre: _titreCaseOuverte(),
+            surAbsent: () => _valider('A', _Deplacement.bas),
+            surDispense: () => _valider('D', _Deplacement.bas),
+            surEffacer: () => _valider('', null),
+            surPrecedent: () => _valider(_texteCourant, _Deplacement.haut),
+            surSuivant: () => _valider(_texteCourant, _Deplacement.bas),
+          ),
       ],
     );
+  }
+
+  /// « Aminata DIALLO · Maths » : la case en cours de saisie.
+  String _titreCaseOuverte() {
+    final l = _ligne;
+    final c = _colonne;
+    if (l == null || c == null) return '';
+    return '${widget.eleves[l].nomComplet} · ${widget.matieres[c].nom}';
   }
 
   int _compterCases(Periode p) {
@@ -719,17 +750,17 @@ class _GrilleNotesState extends State<GrilleNotes> {
     return n;
   }
 
-  Widget _entete(List<_Colonne> colonnes) {
+  Widget _entete(List<_Colonne> colonnes, double largeurNom) {
     return Container(
       color: CouleursGesco.grisClair,
       height: _hauteurEntete,
       child: Row(
         children: [
-          const SizedBox(
-            width: _largeurNom,
+          SizedBox(
+            width: largeurNom,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
+              padding: EdgeInsets.symmetric(horizontal: _margeNom(largeurNom)),
+              child: const Text(
                 'Élève',
                 style: TextStyle(fontWeight: FontWeight.w700, color: CouleursGesco.texte),
               ),
@@ -782,10 +813,13 @@ class _GrilleNotesState extends State<GrilleNotes> {
     );
   }
 
-  Widget _caseNom(EleveInscrit e) {
+  /// Marge intérieure de la colonne des noms, réduite quand elle est étroite.
+  static double _margeNom(double largeurNom) => largeurNom < _largeurNom ? 8 : 16;
+
+  Widget _caseNom(EleveInscrit e, double largeurNom) {
     return Container(
       height: _hauteurLigne,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: _margeNom(largeurNom)),
       alignment: Alignment.centerLeft,
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: CouleursGesco.bordure)),
@@ -796,9 +830,9 @@ class _GrilleNotesState extends State<GrilleNotes> {
         children: [
           Text(
             e.nomComplet,
-            maxLines: 1,
+            maxLines: largeurNom < _largeurNom ? 2 : 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, height: 1.15),
           ),
           Text(
             e.matricule,
@@ -809,10 +843,10 @@ class _GrilleNotesState extends State<GrilleNotes> {
     );
   }
 
-  Widget _caseNomPied() {
+  Widget _caseNomPied(double largeurNom) {
     return Container(
       height: _hauteurLigne - 8,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: _margeNom(largeurNom)),
       alignment: Alignment.centerLeft,
       color: CouleursGesco.grisClair,
       child: const Text(
@@ -866,6 +900,7 @@ class _GrilleNotesState extends State<GrilleNotes> {
           surValidation: (texte, dep) => _valider(texte, dep),
           surPerteFocus: _perteFocus,
           surAnnulation: _annuler,
+          clavierNumerique: _modeTactile,
         );
       } else {
         contenu = _caseNote(l, c, d.saisie(col.matiereId!, widget.periode.numero));
@@ -1131,6 +1166,108 @@ class _GrilleNotesState extends State<GrilleNotes> {
   }
 }
 
+/// Boutons de saisie au doigt, sous le tableau, tant qu'une case est ouverte.
+///
+/// Le clavier numérique d'un téléphone n'a pas de lettres : « Absent » (A) et
+/// « Dispensé » (D) sont donc des boutons. La zone ne prend pas le focus et ne
+/// compte pas comme « en dehors » du champ, sinon un appui refermerait la case
+/// avant que le bouton n'agisse.
+class _BarreSaisieTactile extends StatelessWidget {
+  const _BarreSaisieTactile({
+    required this.titre,
+    required this.surAbsent,
+    required this.surDispense,
+    required this.surEffacer,
+    required this.surPrecedent,
+    required this.surSuivant,
+  });
+
+  final String titre;
+  final VoidCallback surAbsent;
+  final VoidCallback surDispense;
+  final VoidCallback surEffacer;
+  final VoidCallback surPrecedent;
+  final VoidCallback surSuivant;
+
+  @override
+  Widget build(BuildContext context) {
+    final grand = ButtonStyle(
+      minimumSize: WidgetStateProperty.all(const Size(48, 48)),
+      padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 12)),
+    );
+    return TextFieldTapRegion(
+      child: ExcludeFocus(
+        child: Material(
+          color: Colors.white,
+          child: Container(
+            key: const Key('barre_saisie_tactile'),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: CouleursGesco.bordure)),
+            ),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titre,
+                  key: const Key('tactile_titre'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: CouleursGesco.gris,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton(
+                      key: const Key('tactile_absent'),
+                      style: grand,
+                      onPressed: surAbsent,
+                      child: const Text('Absent'),
+                    ),
+                    OutlinedButton(
+                      key: const Key('tactile_dispense'),
+                      style: grand,
+                      onPressed: surDispense,
+                      child: const Text('Dispensé'),
+                    ),
+                    OutlinedButton(
+                      key: const Key('tactile_effacer'),
+                      style: grand,
+                      onPressed: surEffacer,
+                      child: const Text('Effacer'),
+                    ),
+                    IconButton.outlined(
+                      key: const Key('tactile_precedent'),
+                      tooltip: 'Élève précédent',
+                      style: grand,
+                      onPressed: surPrecedent,
+                      icon: const Icon(Icons.keyboard_arrow_up),
+                    ),
+                    FilledButton.icon(
+                      key: const Key('tactile_suivant'),
+                      style: grand,
+                      onPressed: surSuivant,
+                      icon: const Icon(Icons.keyboard_arrow_down),
+                      label: const Text('Suivant'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Champ de saisie d'une case : une seule case est modifiable à la fois.
 class _ChampNote extends StatefulWidget {
   const _ChampNote({
@@ -1141,7 +1278,12 @@ class _ChampNote extends StatefulWidget {
     required this.surValidation,
     required this.surPerteFocus,
     required this.surAnnulation,
+    this.clavierNumerique = false,
   });
+
+  /// Clavier à chiffres et virgule (téléphone) ; sinon clavier de texte, qui
+  /// permet aussi de taper A (absent) et D (dispensé).
+  final bool clavierNumerique;
 
   final String texteInitial;
   final bool invalide;
@@ -1231,6 +1373,8 @@ class _ChampNoteState extends State<_ChampNote> {
         controller: _controleur,
         focusNode: _focus,
         textAlign: TextAlign.center,
+        keyboardType:
+            widget.clavierNumerique ? const TextInputType.numberWithOptions(decimal: true) : null,
         textInputAction: TextInputAction.next,
         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
         inputFormatters: [
@@ -1421,13 +1565,17 @@ class _Etat extends StatelessWidget {
           texte: message ?? 'Erreur',
         );
       case _Statut.repos:
-        return const _LigneEtat(
-          key: Key('statut_enregistrement'),
+        return _LigneEtat(
+          key: const Key('statut_enregistrement'),
           icone: Icons.edit_outlined,
           couleur: CouleursGesco.gris,
-          texte: 'Cliquez sur une case et tapez la note (0 à 20, virgule acceptée). '
-              'A = absent, D = dispensé, case vide = non saisie. '
-              'Entrée valide et passe à l\'élève suivant. Enregistrement automatique.',
+          texte: Plateforme.courante.estMobile
+              ? 'Touchez une case et tapez la note (0 à 20, virgule acceptée). '
+                  'Les boutons « Absent », « Dispensé » et « Effacer » apparaissent '
+                  'sous le tableau ; case vide = non saisie. Enregistrement automatique.'
+              : 'Cliquez sur une case et tapez la note (0 à 20, virgule acceptée). '
+                  'A = absent, D = dispensé, case vide = non saisie. '
+                  'Entrée valide et passe à l\'élève suivant. Enregistrement automatique.',
         );
     }
   }

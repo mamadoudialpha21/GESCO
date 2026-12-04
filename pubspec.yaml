@@ -35,7 +35,6 @@ dependencies:
   # PDF, tableur) et feuille de partage (WhatsApp, courriel, Drive, USB...).
   open_filex: '>=4.7.0 <6.0.0'
   share_plus: '>=11.0.0 <14.0.0'
-  cross_file: '>=0.3.4 <0.5.0'
 
 dev_dependencies:
   flutter_test:

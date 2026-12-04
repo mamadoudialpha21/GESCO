@@ -6,6 +6,7 @@ import '../app/etat_app.dart';
 import '../domain/permissions.dart';
 import 'acces/ecran_mot_de_passe.dart';
 import 'commun/composants.dart';
+import 'commun/taille_ecran.dart';
 import 'excel/page_excel.dart';
 import 'inscriptions/page_inscriptions.dart';
 import 'notes/page_notes.dart';
@@ -191,7 +192,8 @@ class _CoquilleState extends State<Coquille> {
 
         return LayoutBuilder(
           builder: (context, contraintes) {
-            final etroit = contraintes.maxWidth < 760;
+            final taille = TailleEcran.pour(contraintes.maxWidth);
+            final etroit = taille.estTelephone;
             final contenu = Column(
               children: [
                 _BarreSuperieure(
@@ -205,40 +207,236 @@ class _CoquilleState extends State<Coquille> {
               ],
             );
 
-            if (etroit) {
-              return Scaffold(
-                body: SafeArea(child: contenu),
-                bottomNavigationBar: NavigationBar(
-                  selectedIndex: index,
-                  onDestinationSelected: allerIndex,
-                  destinations: [
-                    for (final d in visibles)
-                      NavigationDestination(
-                        icon: Icon(d.icone),
-                        selectedIcon: Icon(d.iconeActive),
-                        label: d.libelleCourt,
-                      ),
-                  ],
-                ),
-              );
-            }
-
-            return Scaffold(
-              body: Row(
-                children: [
-                  _MenuLateral(
-                    etat: widget.etat,
+            switch (taille) {
+              case TailleEcran.telephone:
+                return Scaffold(
+                  body: SafeArea(child: contenu),
+                  bottomNavigationBar: _BarreNavigationTelephone(
                     destinations: visibles,
                     index: index,
                     onSelection: allerIndex,
                   ),
-                  Expanded(child: contenu),
-                ],
-              ),
-            );
+                );
+              case TailleEcran.tablette:
+                return Scaffold(
+                  body: Row(
+                    children: [
+                      _MenuCompact(
+                        etat: widget.etat,
+                        destinations: visibles,
+                        index: index,
+                        onSelection: allerIndex,
+                      ),
+                      Expanded(child: contenu),
+                    ],
+                  ),
+                );
+              case TailleEcran.ordinateur:
+                return Scaffold(
+                  body: Row(
+                    children: [
+                      _MenuLateral(
+                        etat: widget.etat,
+                        destinations: visibles,
+                        index: index,
+                        onSelection: allerIndex,
+                      ),
+                      Expanded(child: contenu),
+                    ],
+                  ),
+                );
+            }
           },
         );
       },
+    );
+  }
+}
+
+/// Nombre maximal d'entrées de la barre du bas d'un téléphone (recommandation
+/// de Material : trois à cinq). Au-delà, la dernière place devient « Plus ».
+const int _maxBarreTelephone = 5;
+
+/// Barre de navigation du bas pour téléphone. Avec plus de cinq pages, les
+/// quatre premières sont dans la barre et les autres derrière « Plus ».
+class _BarreNavigationTelephone extends StatelessWidget {
+  const _BarreNavigationTelephone({
+    required this.destinations,
+    required this.index,
+    required this.onSelection,
+  });
+
+  final List<_Destination> destinations;
+  final int index;
+  final ValueChanged<int> onSelection;
+
+  bool get _avecPlus => destinations.length > _maxBarreTelephone;
+  int get _nbDirectes => _avecPlus ? _maxBarreTelephone - 1 : destinations.length;
+
+  Future<void> _afficherPlus(BuildContext context) {
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (feuille) => SafeArea(
+        child: Column(
+          key: const Key('feuille_plus'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = _nbDirectes; i < destinations.length; i++)
+              ListTile(
+                key: Key('menu_${destinations[i].cle}'),
+                leading: Icon(i == index ? destinations[i].iconeActive : destinations[i].icone),
+                title: Text(destinations[i].titre),
+                selected: i == index,
+                minVerticalPadding: 14,
+                onTap: () {
+                  Navigator.of(feuille).pop();
+                  onSelection(i);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final directes = destinations.take(_nbDirectes).toList();
+    return NavigationBar(
+      selectedIndex: index < _nbDirectes ? index : _nbDirectes,
+      onDestinationSelected: (i) {
+        if (_avecPlus && i == _nbDirectes) {
+          _afficherPlus(context);
+        } else {
+          onSelection(i);
+        }
+      },
+      destinations: [
+        for (final d in directes)
+          NavigationDestination(
+            key: Key('menu_${d.cle}'),
+            icon: Icon(d.icone),
+            selectedIcon: Icon(d.iconeActive),
+            label: d.libelleCourt,
+          ),
+        if (_avecPlus)
+          const NavigationDestination(
+            key: Key('menu_plus'),
+            icon: Icon(Icons.more_horiz),
+            selectedIcon: Icon(Icons.more_horiz),
+            label: 'Plus',
+          ),
+      ],
+    );
+  }
+}
+
+/// Menu réduit des tablettes : une colonne bleue d'icônes avec le nom court
+/// de chaque page. Défile si l'écran est trop bas pour tout afficher.
+class _MenuCompact extends StatelessWidget {
+  const _MenuCompact({
+    required this.etat,
+    required this.destinations,
+    required this.index,
+    required this.onSelection,
+  });
+
+  final EtatApp etat;
+  final List<_Destination> destinations;
+  final int index;
+  final ValueChanged<int> onSelection;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('menu_compact'),
+      width: 92,
+      color: CouleursGesco.bleuFonce,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 16, bottom: 12),
+              child: _LogoMenu(logo: etat.etablissement.logo),
+            ),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  for (var i = 0; i < destinations.length; i++)
+                    _ElementMenuCompact(
+                      destination: destinations[i],
+                      selectionne: i == index,
+                      onTap: () => onSelection(i),
+                    ),
+                ],
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Tooltip(
+                message: 'Hors ligne : vos données restent sur cet appareil',
+                child: Icon(Icons.lock_outline, size: 18, color: Color(0xFFB7C9E4)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ElementMenuCompact extends StatelessWidget {
+  const _ElementMenuCompact({
+    required this.destination,
+    required this.selectionne,
+    required this.onTap,
+  });
+
+  final _Destination destination;
+  final bool selectionne;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleur = selectionne ? Colors.white : const Color(0xFFC9D8EE);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: Material(
+        color: selectionne ? const Color(0x2EFFFFFF) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          key: Key('menu_${destination.cle}'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  selectionne ? destination.iconeActive : destination.icone,
+                  size: 24,
+                  color: couleur,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  destination.libelleCourt,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: couleur,
+                    fontSize: 11.5,
+                    fontWeight: selectionne ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

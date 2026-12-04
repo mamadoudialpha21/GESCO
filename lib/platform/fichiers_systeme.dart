@@ -11,7 +11,6 @@ library;
 
 import 'dart:io';
 
-import 'package:cross_file/cross_file.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
@@ -26,11 +25,11 @@ class Commande {
   final List<String> arguments;
 
   @override
-  bool operator ==(Object autre) =>
-      autre is Commande &&
-      autre.executable == executable &&
-      autre.arguments.length == arguments.length &&
-      [for (var i = 0; i < arguments.length; i++) arguments[i] == autre.arguments[i]]
+  bool operator ==(Object other) =>
+      other is Commande &&
+      other.executable == executable &&
+      other.arguments.length == arguments.length &&
+      [for (var i = 0; i < arguments.length; i++) arguments[i] == other.arguments[i]]
           .every((egal) => egal);
 
   @override
@@ -138,7 +137,7 @@ class FichiersSysteme {
         case IssueOuverture.aucuneApplication:
           // Aucune application ne sait lire ce fichier : la feuille de partage
           // permet de l'envoyer ou de l'enregistrer ailleurs.
-          return partager(chemin);
+          return await partager(chemin);
         case IssueOuverture.introuvable:
         case IssueOuverture.erreur:
           return false;
