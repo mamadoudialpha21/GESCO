@@ -194,9 +194,10 @@ void main() {
 
     testWidgets('sur un écran étroit le tableau défile au lieu de se comprimer',
         (tester) async {
-      await afficher(tester, largeur: 500);
-      // Largeur naturelle des colonnes conservée : « Mention » est hors écran.
-      expect(tester.getCenter(find.text('Mention')).dx, greaterThan(500));
+      await afficher(tester, largeur: 400);
+      // Largeur naturelle des colonnes conservée : « Mention » est hors écran
+      // (la colonne des noms est réduite sur écran étroit, mais pas les notes).
+      expect(tester.getCenter(find.text('Mention')).dx, greaterThan(400));
       expect(tester.takeException(), isNull);
     });
 

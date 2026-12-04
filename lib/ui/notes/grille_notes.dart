@@ -1515,12 +1515,17 @@ class _Pastille extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            '$libelle : ',
-            style: const TextStyle(color: CouleursGesco.gris, fontSize: 12.5),
+          Flexible(
+            child: Text(
+              '$libelle : ',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: CouleursGesco.gris, fontSize: 12.5),
+            ),
           ),
           Text(
             valeur,
+            maxLines: 1,
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
         ],

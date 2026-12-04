@@ -56,6 +56,9 @@ void main() {
     etat = EtatApp(Services(gdb, session: Session(), iterations: 2), chemin: 'en mémoire');
     await tester.runAsync(() async {
       final s = etat.services;
+      // Sans compte d'abord : sans quoi les écritures de départ sont refusées.
+      await etat.acces.charger();
+      await etat.acces.utiliserSansCompte();
       await s.etablissements.enregistrer(const Etablissement(nom: 'Groupe Scolaire Test'));
       final annee = await s.annees.creer('2026-2027', activer: true);
       final a = await s.classes.creer(anneeId: annee.id, nom: '10e A', niveau: '10e année');
@@ -89,8 +92,6 @@ void main() {
           saisie: Saisie.valeur(1500 - 200 * i),
         );
       }
-      await etat.acces.charger();
-      await etat.acces.utiliserSansCompte();
       await etat.charger();
     });
     await tester.pumpWidget(

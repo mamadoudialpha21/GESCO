@@ -32,7 +32,11 @@ void main() {
       await ouvrir(tester, 1, 0);
       expect(champ, findsOneWidget);
       expect(barre, findsNothing);
-      expect(tester.widget<TextField>(find.byType(TextField)).keyboardType, isNull);
+      // Clavier de texte (lettres A et D permises), pas de clavier numérique.
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).keyboardType,
+        TextInputType.text,
+      );
       // L'aide parle toujours des lettres A et D.
       expect(find.textContaining('A = absent, D = dispensé'), findsOneWidget);
     });
