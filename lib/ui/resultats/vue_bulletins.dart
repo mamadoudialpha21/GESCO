@@ -17,6 +17,8 @@ import '../../documents/polices_pdf.dart';
 import '../../documents/styles_bulletin.dart';
 import '../../domain/calendrier.dart';
 import '../../domain/permissions.dart';
+import '../../platform/plateforme.dart';
+import '../commun/actions_fichier.dart';
 import '../commun/choix.dart';
 import '../commun/composants.dart';
 import '../commun/dialogues.dart';
@@ -458,17 +460,28 @@ class _CarteDernier extends StatelessWidget {
                 icon: const Icon(Icons.open_in_new),
                 label: const Text('Ouvrir le PDF'),
               ),
-              OutlinedButton.icon(
-                key: const Key('ouvrir_dossier'),
-                onPressed: () async {
-                  final ok = await ouvreur(dossier);
-                  if (!ok && context.mounted) {
-                    afficherMessage(context, 'Impossible d\'ouvrir le dossier.', erreur: true);
-                  }
-                },
-                icon: const Icon(Icons.folder_open),
-                label: const Text('Ouvrir le dossier'),
+              BoutonApercuImpression(
+                key: const Key('apercu_dernier'),
+                chemin: document.chemin,
+                titre: document.description,
               ),
+              BoutonPartager(
+                key: const Key('partager_dernier'),
+                chemin: document.chemin,
+                titre: document.description,
+              ),
+              if (Plateforme.courante.peutOuvrirDossier)
+                OutlinedButton.icon(
+                  key: const Key('ouvrir_dossier'),
+                  onPressed: () async {
+                    final ok = await ouvreur(dossier);
+                    if (!ok && context.mounted) {
+                      afficherMessage(context, 'Impossible d\'ouvrir le dossier.', erreur: true);
+                    }
+                  },
+                  icon: const Icon(Icons.folder_open),
+                  label: const Text('Ouvrir le dossier'),
+                ),
             ],
           ),
         ],

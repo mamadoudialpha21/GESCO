@@ -4,21 +4,19 @@ library;
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import '../platform/dossiers.dart';
+import '../platform/fichiers_systeme.dart';
 import 'elements_pdf.dart';
 
 /// Ouvre un fichier avec le programme par défaut du système ; retourne vrai si
 /// la commande a été acceptée.
 typedef Ouvreur = Future<bool> Function(String chemin);
 
-/// Dossier où GESCO enregistre les documents : « Documents\GESCO ».
-Future<Directory> dossierDocuments() async {
-  final base = await getApplicationDocumentsDirectory();
-  final dossier = Directory(p.join(base.path, 'GESCO'));
-  await dossier.create(recursive: true);
-  return dossier;
-}
+/// Dossier où GESCO enregistre les documents : « Documents\GESCO » sur PC, le
+/// dossier de GESCO sur la mémoire de l'appareil sous Android (voir
+/// `DossiersGesco`).
+Future<Directory> dossierDocuments() => DossiersGesco.courants.documents();
 
 const _accents = {
   'à': 'a', 'â': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'î': 'i', 'ï': 'i',
@@ -101,21 +99,7 @@ Future<void> ecrireEnRemplacant(File cible, List<int> octets) async {
   }
 }
 
-/// Ouvre le fichier avec le lecteur PDF par défaut (Windows, macOS, Linux).
-/// Retourne faux si le système n'a pas pu l'ouvrir.
-Future<bool> ouvrirFichier(String chemin) async {
-  try {
-    final ProcessResult r;
-    if (Platform.isWindows) {
-      // Le premier argument vide est le titre de fenêtre attendu par « start ».
-      r = await Process.run('cmd', ['/c', 'start', '', chemin]);
-    } else if (Platform.isMacOS) {
-      r = await Process.run('open', [chemin]);
-    } else {
-      r = await Process.run('xdg-open', [chemin]);
-    }
-    return r.exitCode == 0;
-  } on ProcessException {
-    return false;
-  }
-}
+/// Ouvre le fichier (ou le dossier, sur PC) avec le programme par défaut du
+/// système : Windows, macOS, Linux, ou l'application du système sous Android
+/// (voir `FichiersSysteme`). Retourne faux si le système n'a pas pu l'ouvrir.
+Future<bool> ouvrirFichier(String chemin) => FichiersSysteme.courant.ouvrir(chemin);

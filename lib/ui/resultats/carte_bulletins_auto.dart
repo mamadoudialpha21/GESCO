@@ -6,6 +6,7 @@ import '../../app/bulletins_auto.dart';
 import '../../app/etat_app.dart';
 import '../../documents/ouvrir_document.dart';
 import '../../domain/permissions.dart';
+import '../../platform/plateforme.dart';
 import '../commun/composants.dart';
 import '../commun/dialogues.dart';
 import '../theme.dart';
@@ -167,12 +168,13 @@ class _CarteBulletinsAutoState extends State<CarteBulletinsAuto> {
                     icon: const Icon(Icons.play_circle_outline),
                     label: Text('Tout générer : ${widget.periodeLibelle}'),
                   ),
-                  OutlinedButton.icon(
-                    key: const Key('auto_bulletins_ouvrir'),
-                    onPressed: _dossier == null ? null : _ouvrirDossier,
-                    icon: const Icon(Icons.folder_open),
-                    label: const Text('Ouvrir le dossier'),
-                  ),
+                  if (Plateforme.courante.peutOuvrirDossier)
+                    OutlinedButton.icon(
+                      key: const Key('auto_bulletins_ouvrir'),
+                      onPressed: _dossier == null ? null : _ouvrirDossier,
+                      icon: const Icon(Icons.folder_open),
+                      label: const Text('Ouvrir le dossier'),
+                    ),
                   if (auto.enCours)
                     const Row(
                       key: Key('auto_bulletins_en_cours'),

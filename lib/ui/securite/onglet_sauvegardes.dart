@@ -7,7 +7,10 @@ import '../../app/etat_app.dart';
 import '../../data/depots/aides.dart' show horodatage;
 import '../../data/erreurs.dart';
 import '../../domain/permissions.dart';
+import '../../platform/fichiers_systeme.dart';
+import '../../platform/plateforme.dart';
 import '../../sauvegarde/service_sauvegarde.dart';
+import '../commun/actions_fichier.dart';
 import '../commun/choix.dart';
 import '../commun/composants.dart';
 import '../commun/dialogues.dart';
@@ -339,40 +342,42 @@ class _OngletSauvegardesState extends State<OngletSauvegardes> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.usb, size: 20, color: CouleursGesco.gris),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  c.dossierExterne.isEmpty
-                      ? 'Copie sur clé USB ou disque externe : aucune'
-                      : 'Copie sur clé USB ou disque externe : ${c.dossierExterne}',
-                  key: const Key('sauv_externe_texte'),
+          if (!Plateforme.courante.estMobile) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(Icons.usb, size: 20, color: CouleursGesco.gris),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    c.dossierExterne.isEmpty
+                        ? 'Copie sur clé USB ou disque externe : aucune'
+                        : 'Copie sur clé USB ou disque externe : ${c.dossierExterne}',
+                    key: const Key('sauv_externe_texte'),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                key: const Key('sauv_externe_choisir'),
-                onPressed: _choisirDossierExterne,
-                icon: const Icon(Icons.folder_open),
-                label: const Text('Choisir une clé USB ou un dossier...'),
-              ),
-              if (c.dossierExterne.isNotEmpty)
-                TextButton(
-                  key: const Key('sauv_externe_retirer'),
-                  onPressed: () => _modifier((x) => x.copie(dossierExterne: '')),
-                  child: const Text('Ne plus copier'),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('sauv_externe_choisir'),
+                  onPressed: _choisirDossierExterne,
+                  icon: const Icon(Icons.folder_open),
+                  label: const Text('Choisir une clé USB ou un dossier...'),
                 ),
-            ],
-          ),
+                if (c.dossierExterne.isNotEmpty)
+                  TextButton(
+                    key: const Key('sauv_externe_retirer'),
+                    onPressed: () => _modifier((x) => x.copie(dossierExterne: '')),
+                    child: const Text('Ne plus copier'),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           FilledButton(
             key: const Key('sauv_config_enregistrer'),
@@ -438,12 +443,13 @@ class _OngletSauvegardesState extends State<OngletSauvegardes> {
                 icon: const Icon(Icons.backup_outlined),
                 label: const Text('Sauvegarder maintenant'),
               ),
-              OutlinedButton.icon(
-                key: const Key('sauv_creer_externe'),
-                onPressed: _occupe ? null : _creerSurDossier,
-                icon: const Icon(Icons.usb),
-                label: const Text('Sauvegarder sur une clé USB ou un dossier...'),
-              ),
+              if (!Plateforme.courante.estMobile)
+                OutlinedButton.icon(
+                  key: const Key('sauv_creer_externe'),
+                  onPressed: _occupe ? null : _creerSurDossier,
+                  icon: const Icon(Icons.usb),
+                  label: const Text('Sauvegarder sur une clé USB ou un dossier...'),
+                ),
             ],
           ),
           if (_occupe) ...[
@@ -460,11 +466,29 @@ class _OngletSauvegardesState extends State<OngletSauvegardes> {
                 color: CouleursGesco.vertClair,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: SelectableText(
-                'Sauvegarde créée et contrôlée : ${r.sauvegarde.nom} '
-                '(${tailleLisible(r.sauvegarde.taille)}).\n'
-                'Emplacement : ${r.sauvegarde.chemin}',
-                key: const Key('sauv_resultat_texte'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SelectableText(
+                    'Sauvegarde créée et contrôlée : ${r.sauvegarde.nom} '
+                    '(${tailleLisible(r.sauvegarde.taille)}).\n'
+                    'Emplacement : ${r.sauvegarde.chemin}',
+                    key: const Key('sauv_resultat_texte'),
+                  ),
+                  if (Plateforme.courante.peutPartager) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Une sauvegarde laissée dans le téléphone disparaît si GESCO est '
+                      'désinstallé : envoyez-la sur Drive, par WhatsApp ou vers un ordinateur.',
+                      key: Key('sauv_avis_mobile'),
+                    ),
+                    const SizedBox(height: 8),
+                    BoutonPartager(
+                      key: const Key('sauv_partager_resultat'),
+                      chemin: r.sauvegarde.chemin,
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
@@ -508,6 +532,19 @@ class _OngletSauvegardesState extends State<OngletSauvegardes> {
               trailing: Wrap(
                 spacing: 4,
                 children: [
+                  if (s.existe && Plateforme.courante.peutPartager)
+                    IconButton(
+                      key: Key('sauv_partager_$i'),
+                      tooltip: 'Partager cette sauvegarde',
+                      onPressed: () async {
+                        final ok = await FichiersSysteme.courant.partager(s.chemin);
+                        if (!ok && mounted) {
+                          afficherMessage(context, 'Impossible de partager le fichier.',
+                              erreur: true);
+                        }
+                      },
+                      icon: const Icon(Icons.share_outlined),
+                    ),
                   if (s.existe)
                     IconButton(
                       key: Key('sauv_verifier_$i'),

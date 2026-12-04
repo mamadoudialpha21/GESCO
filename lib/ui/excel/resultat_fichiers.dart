@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../platform/plateforme.dart';
+import '../commun/actions_fichier.dart';
 import '../commun/composants.dart';
 import '../theme.dart';
 
@@ -105,12 +107,18 @@ class CarteProduit extends StatelessWidget {
                   icon: const Icon(Icons.table_chart_outlined, size: 18),
                   label: const Text('Ouvrir le fichier'),
                 ),
-              OutlinedButton.icon(
-                key: Key('${prefixe}_ouvrir_dossier'),
-                onPressed: () => ouvrir(dossier),
-                icon: const Icon(Icons.folder_open, size: 18),
-                label: const Text('Ouvrir le dossier'),
-              ),
+              if (produit.chemins.length == 1)
+                BoutonPartager(
+                  key: Key('${prefixe}_partager_fichier'),
+                  chemin: produit.chemins.first,
+                ),
+              if (Plateforme.courante.peutOuvrirDossier)
+                OutlinedButton.icon(
+                  key: Key('${prefixe}_ouvrir_dossier'),
+                  onPressed: () => ouvrir(dossier),
+                  icon: const Icon(Icons.folder_open, size: 18),
+                  label: const Text('Ouvrir le dossier'),
+                ),
             ],
           ),
         ],
