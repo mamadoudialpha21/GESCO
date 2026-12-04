@@ -36,6 +36,14 @@ void main() {
   late GescoDatabase gdb;
   late EtatApp etat;
 
+  /// Laisse la base répondre (temps réel) puis dessine les écrans obtenus.
+  Future<void> laisserCharger(WidgetTester tester) async {
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+  }
+
   Future<void> demarrer(WidgetTester tester, Size taille) async {
     tester.view.physicalSize = taille;
     tester.view.devicePixelRatio = 1.0;
@@ -104,14 +112,6 @@ void main() {
   Future<void> fin(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => gdb.fermer());
-  }
-
-  /// Laisse la base répondre (temps réel) puis dessine les écrans obtenus.
-  Future<void> laisserCharger(WidgetTester tester) async {
-    for (var i = 0; i < 8; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
-      await tester.pump(const Duration(milliseconds: 80));
-    }
   }
 
   /// Va à une page par le menu de la taille d'écran courante (sur téléphone,

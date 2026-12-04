@@ -21,7 +21,7 @@ dependencies:
   path_provider: ^2.1.4
   # Sélecteur de fichier (logo, photos, sauvegardes) : boîte de dialogue
   # native du système, fonctionne hors ligne.
-  file_picker: ^8.1.2
+  file_picker: ^10.3.3
   # Génération des documents PDF (bulletins, classements) : bibliothèque
   # pure Dart, sans réseau.
   pdf: ^3.11.1

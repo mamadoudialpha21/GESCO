@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gesco/data/modeles_donnees.dart';
+import 'package:gesco/domain/modeles.dart';
 import 'package:gesco/platform/plateforme.dart';
 import 'package:gesco/ui/notes/periode.dart';
 

@@ -836,6 +836,8 @@ class _GrilleNotesState extends State<GrilleNotes> {
           ),
           Text(
             e.matricule,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: CouleursGesco.gris, fontSize: 11.5),
           ),
         ],
