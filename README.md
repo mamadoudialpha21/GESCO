@@ -3,24 +3,29 @@
 Application 100 % hors ligne (Flutter + SQLite local). Aucune connexion
 Internet, aucun serveur : toutes les données sont dans un fichier sur l'appareil.
 
-Priorité actuelle : version **Windows** complète avec installateur `.exe`.
+Priorité actuelle : version **Windows** complète avec installateur `.exe`. Une
+version **Android** (APK) est aussi compilée, mais elle n'a jamais été essayée sur
+un téléphone.
 
 ## Où en est le projet
 
-Version **0.5.0** (Windows). Les lignes « testé » veulent dire : testé
-automatiquement sur GitHub (Windows, Flutter stable) ; **rien n'a encore été
-essayé à la main sur un vrai PC** (voir plus bas).
+Version **0.5.0** (Windows et Android). Les lignes « testé » veulent dire : testé
+automatiquement sur GitHub (Flutter 3.50.2) ; **rien n'a encore été essayé à la
+main sur un vrai PC ni sur un vrai téléphone** (voir plus bas).
 
 | Domaine | Contenu | État |
 |---|---|---|
-| Socle | Base SQLite locale, migrations (version 5), contrôle d'intégrité, copie de précaution avant chaque mise à jour | Testé |
+| Socle | Base SQLite locale, migrations (version 8, testées sur des bases contenant des données), contrôle d'intégrité, copie de précaution avant chaque mise à jour | Testé |
 | Cycles et calcul | 4 cycles (maternelle, primaire, collège, lycée avec options SM / SE / SS) ; méthode de calcul par cycle (3 compositions ; mois + compositions + semestres) ; moyennes, rangs avec ex æquo, mentions, décisions, statistiques ; règles dans `docs/REGLES_DE_CALCUL.md` | Testé ; **règles non comparées aux textes officiels** |
 | Programmes | Matières et coefficients par cycle (et par option au lycée), ajoutés automatiquement à toutes les classes concernées ; ajout de classe depuis l'écran | Testé |
+| Coefficients et archivage | Un coefficient modifié s'applique à partir d'un mois choisi (les mois déjà notés gardent le leur, les bulletins le signalent) ; une matière ou une classe s'archive à partir d'un mois sans effacer ses notes (`docs/REGLES_DE_CALCUL.md`) | Testé |
+| Formule du semestre | Trois formules (A, B, C) au choix **par année scolaire**, A par défaut ; la formule C peut dépasser 20 et n'applique alors ni seuil ni mention | Testé ; **règle à valider avec la pratique de l'établissement** |
+| Accès | Premier démarrage : « Créer un administrateur » (code de récupération affiché une fois) ou « Utiliser sans compte » ; comptes et rôles activables plus tard sans perdre de données (`docs/ACCES_ET_COMPTES.md`) | Testé |
 | Paramètres | Établissement et logo, années, classes, matières, enseignants, notation, périodes, résultats, cycles et programmes | Testé |
 | Inscriptions | Fiches élèves, réinscription, photo, recherche, import d'élèves depuis Excel | Testé ; **fiche élève complète imprimable : à faire** |
 | Notes | Saisie par classe et par mois, évaluations, absent / dispensé, case vide ≠ 0, import des notes depuis Excel | Testé |
-| Résultats et impressions | Classement par mois, période et année ; bulletins PDF (8 styles) d'un élève ou de toute la classe ; résultats annuels ; appréciations automatiques ; fiche de notes et liste de classe imprimables | Testé (génération des PDF) ; **impression sur papier non vérifiée** |
-| Excel | 10 exports Excel, listes de notes vierges pour les enseignants, échange avec une autre base de données (Excel + JSON, `docs/ECHANGE_BASE_DE_DONNEES.md`) | Testé ; **ouverture dans Microsoft Excel non vérifiée** |
+| Résultats et impressions | Classement par mois, période et année ; bulletins PDF (8 styles, dont le « Modèle Guinée » mensuel, composition, semestre et annuel avec ministère, IRE, DCE, drapeau, signature et cachet) d'un élève ou de toute la classe ; résultats annuels ; appréciations automatiques ; fiche de notes et liste de classe imprimables | Testé (génération des PDF) ; **impression sur papier non vérifiée** |
+| Excel et CSV | 10 exports Excel, 7 exports CSV (élèves, classes, matières, notes, moyennes, classements, résultats annuels) et l'année complète en CSV, relus après écriture ; listes de notes vierges pour les enseignants ; échange avec une autre base de données (Excel + JSON, `docs/ECHANGE_BASE_DE_DONNEES.md`) | Testé ; **ouverture dans Microsoft Excel non vérifiée** |
 | Sécurité | Connexion, rôles et permissions, journaux, sauvegarde et restauration | Testé ; **sauvegarde/restauration non essayées sur un vrai Windows** |
 | Android et impression | Interface adaptative (téléphone, tablette, PC), saisie des notes au doigt (clavier numérique, boutons Absent / Dispensé / Effacer), aperçu et impression directe des PDF (Windows et Android), partage des fichiers sur Android, couche `lib/platform/` pour les dossiers et l'ouverture des fichiers | APK compilé par GitHub, interface et service d'impression testés automatiquement ; **rien essayé sur un vrai téléphone ni sur une vraie imprimante** |
 | Gestion des enseignants | Emplois du temps, listes d'élèves par classe et matière, suivi de la saisie par enseignant | À faire |
@@ -34,7 +39,8 @@ le workflow) :
 | Contrôle | Résultat |
 |---|---|
 | Analyse statique du code (bloquante pour les erreurs et avertissements) | 0 erreur, 0 avertissement ; 116 remarques d'information qui ne bloquent pas (107 avis de dépréciation de `package:flutter/material.dart`, 9 guillemets de style) |
-| Tests automatiques (moteur de calcul, base de données, migrations, dépôts, interface téléphone / tablette / PC, PDF, Excel) | **2 033 réussis, 0 échec** |
+| Tests automatiques (moteur de calcul, base de données, migrations, dépôts, interface téléphone / tablette / PC, PDF, Excel, CSV) | **2 034 réussis, 0 échec** |
+| Parcours complet sur base vide (`test/app/parcours_complet_test.dart`) | Réussi : établissement, année, classe, matières, élèves, fiche de notes, saisie (absent, dispensé, case vide), classement, bulletins, exports Excel et CSV relus, sauvegarde, réouverture, restauration, nouvelle année ; résultats attendus calculés à la main |
 | Compilation Android (`flutter build apk --release`) | Réussie (APK de 77 Mo), aucune permission Internet |
 | Compilation Windows (`flutter build windows --release`) | Réussie |
 | Démarrage de `gesco.exe` sur Windows | L'application s'ouvre, la base est créée au bon endroit et le contrôle d'intégrité est correct |
@@ -43,9 +49,13 @@ le workflow) :
 
 **Ce qui n'est pas vérifié** : l'installation elle-même, l'aspect et le
 comportement de l'interface au clavier et à la souris, l'impression sur papier,
-l'ouverture des fichiers dans Microsoft Excel, la sauvegarde et la restauration
-sur un vrai PC. Rien de cela n'est considéré comme fonctionnel tant que la liste de
-`docs/VERIFICATION_MANUELLE.md` n'a pas été parcourue sur un vrai PC.
+l'ouverture des fichiers dans Microsoft Excel et dans un tableur de téléphone, la
+sauvegarde et la restauration sur un vrai PC, et tout ce qui touche à Android
+(installation de l'APK, démarrage, clavier tactile, partage, impression). Le parcours
+complet ci-dessus s'exécute sur le moteur, la base et les générateurs de
+documents, pas en cliquant dans chaque écran. Rien de tout cela n'est considéré
+comme fonctionnel tant que la liste de `docs/VERIFICATION_MANUELLE.md` n'a pas été
+parcourue sur un vrai PC (et la section L sur un vrai téléphone).
 
 ## Vérifier et compiler
 
@@ -142,8 +152,9 @@ test/               Tests du moteur, de la base, des migrations, de l'interface,
                     des PDF et des fichiers Excel
 tool/               Captures d'écran automatiques (relecture de l'interface)
 docs/               Règles de calcul, règles des inscriptions et des notes,
-                    format de sauvegarde, échange avec une autre base,
-                    liste de vérification manuelle
+                    accès et comptes, format de sauvegarde, échange avec une
+                    autre base, cahier des charges, liste de vérification
+                    manuelle
 installer/          Script Inno Setup de l'installateur Windows
 scripts/            Script de construction pour votre PC
 .github/            Workflow de vérification et de compilation automatiques

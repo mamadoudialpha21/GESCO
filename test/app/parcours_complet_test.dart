@@ -14,7 +14,6 @@ import 'package:gesco/app/construire_classement.dart';
 import 'package:gesco/app/construire_fiches_notes.dart';
 import 'package:gesco/app/gestion_base_app.dart';
 import 'package:gesco/data/modeles_donnees.dart';
-import 'package:gesco/documents/elements_pdf.dart';
 import 'package:gesco/documents/modele_bulletin.dart';
 import 'package:gesco/documents/pdf_bulletin.dart';
 import 'package:gesco/documents/pdf_classement.dart';

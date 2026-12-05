@@ -12,7 +12,8 @@ voyez (une capture d'écran aide beaucoup).
 
 | # | Action | Résultat attendu |
 |---|---|---|
-| A1 | Lancer GESCO sur une machine neuve | La fenêtre s'ouvre sur le **Tableau de bord** : « Établissement non renseigné », « Aucune année scolaire » |
+| A0 | Lancer GESCO sur une machine neuve | Un premier écran propose **Créer un administrateur** ou **Utiliser sans compte** (voir la section M) ; choisir « Utiliser sans compte » pour continuer cette liste |
+| A1 | Après ce choix | La fenêtre s'ouvre sur le **Tableau de bord** : « Établissement non renseigné », « Aucune année scolaire » |
 | A2 | Regarder la barre du haut | Bouton « Créer l'année scolaire » à droite |
 | A3 | Lire le cadre bleu en bas | Il indique le chemin du fichier de données (dossier `AppData`) |
 
@@ -229,6 +230,91 @@ Android (L7 à L20).
 > Rappel : la désinstallation de GESCO sur Android **efface ses données**.
 > Partagez une sauvegarde hors du téléphone avant toute désinstallation, et
 > après une réinstallation, restaurez-la depuis Sécurité → Sauvegardes.
+
+## M. Accès : administrateur ou sans compte (`docs/ACCES_ET_COMPTES.md`)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| M1 | Premier lancement sur une machine neuve | Deux choix : **Créer un administrateur** et **Utiliser sans compte** |
+| M2 | **Utiliser sans compte**, puis **Annuler** dans la confirmation | Rien ne change, le choix reste à faire |
+| M3 | **Utiliser sans compte**, confirmer | GESCO s'ouvre ; l'en-tête affiche « Sans compte » |
+| M4 | Fermer GESCO, le rouvrir | Il s'ouvre **directement**, sans identifiant ni mot de passe |
+| M5 | Créer une classe et un élève, puis Sécurité → **Créer un administrateur…** | Un code de récupération s'affiche **une seule fois** ; on ne peut continuer qu'en cochant « J'ai noté ce code » |
+| M6 | Fermer, rouvrir | La connexion est maintenant exigée ; un mauvais mot de passe est refusé avec un message clair |
+| M7 | Se connecter, regarder les classes et les élèves créés en M5 | Tout est là, rien n'a été perdu |
+
+## N. Bulletins « Modèle Guinée »
+
+Préparer une classe avec les données de la section Q (ou les vôtres).
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| N1 | Paramètres → Établissement → bloc **Bulletin « Modèle Guinée »** : remplir code du ministère, IRE, DEP/DCE, ville, titre du signataire | Les champs s'enregistrent ; une ligne laissée vide ne sera pas imprimée |
+| N2 | Couleur de l'en-tête du tableau : saisir `#C2258F`, puis `rouge` | `#C2258F` accepté ; `rouge` refusé avec « Couleur non valide » |
+| N3 | Résultats → **Bulletins** → style **Modèle Guinée**, bulletin mensuel d'un élève | Le PDF s'ouvre ; en-tête (ministère, IRE, DEP/DCE), tableau à la couleur choisie, notes, moyenne, rang, signature |
+| N4 | Comparer avec `docs/modele_bulletin_mensuel.jpg` | Même organisation ; **notez toute différence** (position, mots, couleurs) |
+| N5 | Bulletin d'un élève **absent** dans une matière, **dispensé** dans une autre | Les mots **ABS** et **DISP** sont imprimés à la place de la note ; la matière est exclue de la moyenne |
+| N6 | Bulletin d'un élève sans aucune note, ou avec une case vide | La case reste **vide** : jamais « 0 » ; pas de rang pour l'élève sans note |
+| N7 | Bulletin de semestre et bulletin annuel | Une colonne par mois ou par semestre ; la moyenne et le rang de chaque colonne sont au pied du tableau |
+| N8 | Bulletins de toute la classe | Un seul PDF, une page par élève |
+| N9 | Imprimer un bulletin sur papier A4 | Rien n'est coupé ; logo, signature et cachet lisibles (**à vérifier sur papier**) |
+
+## O. Coefficients modifiés en cours d'année, archivage
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| O1 | Saisir les notes d'octobre d'une classe, puis Paramètres → Classes et matières → modifier le coefficient d'une matière | La fenêtre demande **« Appliquer le nouveau coefficient à partir de »** un mois |
+| O2 | Choisir novembre, valider | Message de confirmation ; les moyennes d'**octobre n'ont pas bougé** (ancien coefficient) |
+| O3 | Saisir des notes de novembre | Novembre est calculé avec le **nouveau** coefficient |
+| O4 | Ouvrir le bulletin d'octobre puis celui de novembre | Chacun garde le coefficient de son mois |
+| O5 | Archiver une matière (**Archiver à partir de** un mois) | Message « Matière … archivée à partir de … » ; ses anciennes notes restent visibles et comptent pour les mois d'avant |
+| O6 | **Restaurer** la matière archivée | Message « Matière … restaurée à partir de … » |
+
+## P. Export CSV
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| P1 | Menu **Fichiers Excel** → carte **Export CSV** | La liste « Que voulez-vous exporter ? » propose Élèves, Classes, Matières et coefficients, Notes, Moyennes, Classements, Résultats annuels, Année complète ; une phrase décrit chaque choix |
+| P2 | **Créer le fichier CSV** pour « Élèves » | Message « Fichier CSV créé : Élèves, N lignes. » ; le fichier est dans Documents\GESCO |
+| P3 | Ouvrir le .csv dans **Microsoft Excel** | Les colonnes sont bien séparées, les accents sont corrects, les nombres décimaux ont une virgule (15,20). **Notez** tout matricule dont Excel supprime des zéros ou qu'il transforme en date |
+| P4 | Exporter « Moyennes » après avoir saisi des notes | Une ligne par élève et par période ; l'élève sans note a une moyenne et un rang **vides**, jamais 0 |
+| P5 | Exporter « Année complète » | Un **dossier** contenant un fichier par table et un fichier LISEZ-MOI.txt |
+| P6 | Exporter « Notes » sur une année sans note | Message clair « Rien à exporter » (pas de fichier vide) |
+
+## Q. Parcours complet à la main (mêmes données que le test automatique)
+
+Le test `test/app/parcours_complet_test.dart` suit ce parcours sur une base vide et
+vérifie les chiffres ci-dessous. Le refaire **à la main**, sur une machine neuve ou
+un dossier de données vide, vérifie ce qu'un test ne voit pas : l'interface, le
+papier, Excel.
+
+Classe **10e A** ; matières Mathématiques (coefficient 4), Français (3), Anglais (2) ;
+mois **octobre**.
+
+| Élève | Maths | Français | Anglais | Moyenne attendue |
+|---|---|---|---|---|
+| BARRY Mamadou (M) | 12 | 15 | 10 | **12,56** |
+| DIALLO Aminata (F) | 15 | 13 | 17 | **14,78** |
+| CAMARA Fatou (F) | **Absente** | 16 | 14 | **15,20** (pas 8,44 : l'absence n'est pas un zéro) |
+| SOW Ibrahima (M) | **Dispensé** | *(vide)* | 9 | **9,00** |
+| KEITA Salif (M) | *(vide)* | *(vide)* | *(vide)* | aucune moyenne, aucun rang |
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| Q1 | Établissement, année `2026-2027`, classe `10e A`, trois matières avec leurs coefficients, les cinq élèves | Tout apparaît ; effectif 5 (2 filles, 3 garçons) |
+| Q2 | Notes → **Fiche de notes** de la classe → imprimer sur papier | Une fiche par matière, les cinq noms, des colonnes vides pour écrire à la main (**à vérifier sur papier**) |
+| Q3 | Saisir les notes du tableau ; pour Mamadou en anglais, saisir 8 puis corriger en 10 ; pour Ibrahima en français, saisir 5 puis effacer la case | Les moyennes s'affichent comme dans la dernière colonne ; la case effacée est vide, pas 0 |
+| Q4 | Résultats → Octobre | Rangs : Fatou 1ᵉʳᵉ, Aminata 2ᵉ, Mamadou 3ᵉ, Ibrahima 4ᵉ ; Salif sans rang, en fin de liste |
+| Q5 | Mentions et décisions | Fatou et Aminata : **Bien** ; Mamadou : **Assez bien** ; Ibrahima : aucune mention, **Non admis(e)** |
+| Q6 | Statistiques de la classe | 4 élèves évalués, 3 admis, 1 non admis, taux de réussite **75,00 %**, moyenne de la classe **12,89**, meilleure **15,20**, plus faible **9,00** |
+| Q7 | Bulletins de la classe, style « Modèle Guinée » puis un autre style | 5 pages ; Fatou : **ABS** en maths ; Ibrahima : **DISP** en maths, case vide en français ; Salif : aucune moyenne |
+| Q8 | Moyenne de la classe par matière, sur les bulletins | Maths **13,50** ; Français **14,67** ; Anglais **12,50** |
+| Q9 | Exports Excel (notes par classe, octobre) et CSV (moyennes), ouverts dans Excel | Mêmes moyennes ; Salif sans moyenne ni zéro |
+| Q10 | Sécurité → Sauvegardes → **créer une sauvegarde** ; ensuite ajouter un sixième élève et mettre 20 à Mamadou en maths (sa moyenne devient **16,11**) | La sauvegarde apparaît dans la liste |
+| Q11 | Fermer GESCO, le rouvrir | Six élèves, Mamadou à 16,11 : rien n'a été perdu |
+| Q12 | **Restaurer** la sauvegarde du Q10 | GESCO redémarre ; cinq élèves, Mamadou à **12,56** ; une copie de sécurité a été faite avant la restauration |
+| Q13 | Paramètres → Années → **Nouvelle année** `2027-2028` en copiant `2026-2027` | La classe `10e A` et ses trois matières avec coefficients 4, 3, 2 sont reprises ; **aucun élève ni note** |
+| Q14 | Réinscrire Aminata dans `2027-2028` | Elle n'a aucune moyenne dans la nouvelle année ; dans `2026-2027` elle garde **14,78** |
 
 ## Si quelque chose ne va pas
 
