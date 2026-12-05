@@ -214,6 +214,55 @@ void main() {
     });
   });
 
+  group('téléphone : clavier affiché', () {
+    testWidgets('la page Notes laisse la place au tableau et garde la case ouverte',
+        (tester) async {
+      await demarrer(tester, const Size(360, 780));
+      await aller(tester, 'notes');
+      expect(find.byKey(const Key('choix_classe')), findsOneWidget);
+      expect(find.byKey(const Key('vue_saisie')), findsOneWidget);
+      expect(find.byKey(const Key('avancement')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('case_0_0')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('champ_note')), findsOneWidget);
+
+      // Le clavier s'ouvre : en-têtes et résumé disparaissent, l'état de
+      // l'enregistrement reste, la case en cours de saisie n'est pas perdue.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('choix_classe')), findsNothing);
+      expect(find.byKey(const Key('vue_saisie')), findsNothing);
+      expect(find.byKey(const Key('avancement')), findsNothing);
+      expect(find.byKey(const Key('statut_enregistrement')), findsOneWidget);
+      expect(find.byKey(const Key('champ_note')), findsOneWidget);
+      expect(find.byKey(const Key('case_0_0')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Le clavier se ferme : tout revient, la case est toujours ouverte.
+      tester.view.resetViewInsets();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('choix_classe')), findsOneWidget);
+      expect(find.byKey(const Key('vue_saisie')), findsOneWidget);
+      expect(find.byKey(const Key('avancement')), findsOneWidget);
+      expect(find.byKey(const Key('champ_note')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await fin(tester);
+    });
+
+    testWidgets('sur ordinateur (aucun clavier à l\'écran) rien ne change', (tester) async {
+      await demarrer(tester, const Size(1280, 800));
+      await aller(tester, 'notes');
+      expect(find.byKey(const Key('choix_classe')), findsOneWidget);
+      expect(find.byKey(const Key('vue_saisie')), findsOneWidget);
+      expect(find.byKey(const Key('avancement')), findsOneWidget);
+      await fin(tester);
+    });
+  });
+
   // Chaque page est dessinée à chaque taille : un débordement ou une erreur de
   // mise en page fait échouer le test (Flutter les signale comme exceptions).
   for (final (nomTaille, taille) in tailles) {

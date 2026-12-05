@@ -67,8 +67,12 @@ class SelecteurImage extends StatelessWidget {
       children: [
         Text(titre, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        // À la ligne quand la largeur manque (téléphone) : l'aperçu, puis les
+        // boutons dessous.
+        Wrap(
+          spacing: 20,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Container(
               width: 120,
@@ -96,8 +100,8 @@ class SelecteurImage extends StatelessWidget {
                       ),
                     ),
             ),
-            const SizedBox(width: 20),
             Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 OutlinedButton.icon(

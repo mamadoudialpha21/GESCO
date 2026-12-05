@@ -17,6 +17,8 @@ import '../../domain/saisie_note.dart';
 import '../../domain/statistiques.dart';
 import '../../platform/plateforme.dart';
 import '../commun/composants.dart';
+import '../commun/rangee_adaptative.dart';
+import '../commun/taille_ecran.dart';
 import '../theme.dart';
 import 'periode.dart';
 
@@ -132,6 +134,7 @@ class GrilleNotes extends StatefulWidget {
     this.casesEvaluees = const {},
     this.moisVerrouilles = const {},
     this.calendrier = Calendrier.defaut,
+    this.reduit = false,
   });
 
   final EnregistrerNote enregistrer;
@@ -151,6 +154,10 @@ class GrilleNotes extends StatefulWidget {
 
   /// Mois verrouillés pour la classe : aucune case n'y est modifiable.
   final Set<int> moisVerrouilles;
+
+  /// Vrai quand le clavier à l'écran réduit la hauteur disponible : le résumé
+  /// de la classe est masqué, seul l'état de l'enregistrement reste visible.
+  final bool reduit;
 
   @override
   State<GrilleNotes> createState() => _GrilleNotesState();
@@ -620,25 +627,39 @@ class _GrilleNotesState extends State<GrilleNotes> {
       },
     );
 
+    // Clavier affiché (réduit) : seul l'état de l'enregistrement reste au-dessus
+    // du tableau ; l'avertissement et le résumé reviennent à la fermeture.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_echelleDepassable)
+        if (_echelleDepassable && !widget.reduit)
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: BandeauAvertissement(
               FormuleSemestre.avertissementEchelle,
               key: Key('avertissement_echelle'),
             ),
+          )
+        else
+          const SizedBox.shrink(),
+        if (widget.reduit)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: _Etat(
+              statut: _statut,
+              message: _message,
+              saisissable: p.saisissable,
+            ),
+          )
+        else
+          _BandeauResume(
+            periode: p,
+            stats: stats,
+            saisies: _compterCases(p),
+            totalCases: widget.eleves.length * widget.matieres.length,
+            statut: _statut,
+            message: _message,
           ),
-        _BandeauResume(
-          periode: p,
-          stats: stats,
-          saisies: _compterCases(p),
-          totalCases: widget.eleves.length * widget.matieres.length,
-          statut: _statut,
-          message: _message,
-        ),
         Expanded(
           child: ScrollConfiguration(
             behavior: comportement,
@@ -1424,67 +1445,78 @@ class _BandeauResume extends StatelessWidget {
   Widget build(BuildContext context) {
     final pourcentage = totalCases == 0 ? 0.0 : saisies / totalCases;
     final taux = stats.tauxReussiteCentiemes;
+    final pastilles = [
+      _Pastille(
+        'Moyenne de la classe',
+        formaterCentiemes(stats.moyenneClasse),
+      ),
+      _Pastille(
+        'Admis',
+        stats.evalues == 0 || !stats.seuilsApplicables
+            ? '—'
+            : '${stats.admis} sur ${stats.evalues}',
+      ),
+      _Pastille(
+        'Taux de réussite',
+        taux == null ? '—' : '${formaterCentiemes(taux)} %',
+      ),
+      _Pastille('Meilleure', formaterCentiemes(stats.meilleureMoyenne)),
+      _Pastille('Plus faible', formaterCentiemes(stats.plusFaibleMoyenne)),
+    ];
+    final avancement = SizedBox(
+      width: 260,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${periode.libelle} : $saisies / $totalCases cases renseignées',
+            key: const Key('avancement'),
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: pourcentage,
+              minHeight: 6,
+              color: CouleursGesco.bleu,
+              backgroundColor: CouleursGesco.bleuClair,
+            ),
+          ),
+        ],
+      ),
+    );
+    final lectureSeule = Text(
+      '${periode.libelle} : lecture seule. Les notes se saisissent '
+      'mois par mois ; les moyennes sont calculées automatiquement.',
+      style: const TextStyle(color: CouleursGesco.gris, fontSize: 13),
+    );
+    // Sur téléphone la rangée défile : le texte de lecture seule, long, se place
+    // au-dessus plutôt que dans la rangée.
+    final Widget rangee = !periode.saisissable && TailleEcran.de(context).estTelephone
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              lectureSeule,
+              const SizedBox(height: 8),
+              RangeeAdaptative(children: pastilles),
+            ],
+          )
+        : RangeeAdaptative(
+            children: [
+              periode.saisissable ? avancement : lectureSeule,
+              ...pastilles,
+            ],
+          );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (periode.saisissable)
-                SizedBox(
-                  width: 260,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${periode.libelle} : $saisies / $totalCases cases renseignées',
-                        key: const Key('avancement'),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: pourcentage,
-                          minHeight: 6,
-                          color: CouleursGesco.bleu,
-                          backgroundColor: CouleursGesco.bleuClair,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                Text(
-                  '${periode.libelle} : lecture seule. Les notes se saisissent '
-                  'mois par mois ; les moyennes sont calculées automatiquement.',
-                  style: const TextStyle(color: CouleursGesco.gris, fontSize: 13),
-                ),
-              _Pastille(
-                'Moyenne de la classe',
-                formaterCentiemes(stats.moyenneClasse),
-              ),
-              _Pastille(
-                'Admis',
-                stats.evalues == 0 || !stats.seuilsApplicables
-                    ? '—'
-                    : '${stats.admis} sur ${stats.evalues}',
-              ),
-              _Pastille(
-                'Taux de réussite',
-                taux == null ? '—' : '${formaterCentiemes(taux)} %',
-              ),
-              _Pastille('Meilleure', formaterCentiemes(stats.meilleureMoyenne)),
-              _Pastille('Plus faible', formaterCentiemes(stats.plusFaibleMoyenne)),
-            ],
-          ),
+          rangee,
           const SizedBox(height: 8),
           Row(
             children: [
@@ -1515,13 +1547,12 @@ class _Pastille extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(
-            child: Text(
-              '$libelle : ',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: CouleursGesco.gris, fontSize: 12.5),
-            ),
+          // Pas de Flexible : sur téléphone les pastilles sont dans une rangée
+          // qui défile (largeur non bornée), où un Flexible est interdit.
+          Text(
+            '$libelle : ',
+            maxLines: 1,
+            style: const TextStyle(color: CouleursGesco.gris, fontSize: 12.5),
           ),
           Text(
             valeur,
@@ -1577,9 +1608,8 @@ class _Etat extends StatelessWidget {
           icone: Icons.edit_outlined,
           couleur: CouleursGesco.gris,
           texte: Plateforme.courante.estMobile
-              ? 'Touchez une case et tapez la note (0 à 20, virgule acceptée). '
-                  'Les boutons « Absent », « Dispensé » et « Effacer » apparaissent '
-                  'sous le tableau ; case vide = non saisie. Enregistrement automatique.'
+              ? 'Touchez une case et tapez la note (0 à 20). '
+                  'Case vide = non saisie. Enregistrement automatique.'
               : 'Cliquez sur une case et tapez la note (0 à 20, virgule acceptée). '
                   'A = absent, D = dispensé, case vide = non saisie. '
                   'Entrée valide et passe à l\'élève suivant. Enregistrement automatique.',

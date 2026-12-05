@@ -29,3 +29,9 @@ enum TailleEcran {
 
   bool get estTelephone => this == TailleEcran.telephone;
 }
+
+/// Vrai quand le clavier à l'écran est affiché : la hauteur disponible est
+/// alors réduite, les pages à tableau libèrent la place en masquant leurs
+/// en-têtes (ils reviennent quand le clavier se ferme).
+bool clavierAffiche(BuildContext context) =>
+    MediaQuery.viewInsetsOf(context).bottom > 0;

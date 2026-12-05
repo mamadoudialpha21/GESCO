@@ -10,6 +10,8 @@ import '../../domain/modeles.dart';
 import '../commun/chargeur.dart';
 import '../commun/composants.dart';
 import '../commun/dialogues.dart';
+import '../commun/rangee_adaptative.dart';
+import '../commun/taille_ecran.dart';
 import '../theme.dart';
 import 'choix_classe.dart';
 import 'dialogue_fiche_notes.dart';
@@ -102,40 +104,45 @@ class _PageNotesState extends State<PageNotes> {
           surClasse: _choisirClasse,
         ),
     };
+    // Clavier affiché : la saisie garde toute la hauteur pour le tableau.
+    final masquerChoixVue = clavierAffiche(context) && vue == _Vue.saisie;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: double.infinity,
-          color: Colors.white,
-          padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SegmentedButton<_Vue>(
-              showSelectedIcon: false,
-              segments: [
-                const ButtonSegment(
-                  value: _Vue.saisie,
-                  icon: Icon(Icons.grid_on, size: 18),
-                  label: Text('Notes du mois', key: Key('vue_saisie')),
-                ),
-                const ButtonSegment(
-                  value: _Vue.evaluations,
-                  icon: Icon(Icons.assignment_outlined, size: 18),
-                  label: Text('Évaluations', key: Key('vue_evaluations')),
-                ),
-                if (historique)
+        if (masquerChoixVue)
+          const SizedBox.shrink()
+        else
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<_Vue>(
+                showSelectedIcon: false,
+                segments: [
                   const ButtonSegment(
-                    value: _Vue.historique,
-                    icon: Icon(Icons.history, size: 18),
-                    label: Text('Historique', key: Key('vue_historique')),
+                    value: _Vue.saisie,
+                    icon: Icon(Icons.grid_on, size: 18),
+                    label: Text('Notes du mois', key: Key('vue_saisie')),
                   ),
-              ],
-              selected: {vue},
-              onSelectionChanged: (choix) => setState(() => _vue = choix.first),
+                  const ButtonSegment(
+                    value: _Vue.evaluations,
+                    icon: Icon(Icons.assignment_outlined, size: 18),
+                    label: Text('Évaluations', key: Key('vue_evaluations')),
+                  ),
+                  if (historique)
+                    const ButtonSegment(
+                      value: _Vue.historique,
+                      icon: Icon(Icons.history, size: 18),
+                      label: Text('Historique', key: Key('vue_historique')),
+                    ),
+                ],
+                selected: {vue},
+                onSelectionChanged: (choix) => setState(() => _vue = choix.first),
+              ),
             ),
           ),
-        ),
         Expanded(child: contenu),
       ],
     );
@@ -258,14 +265,17 @@ class _VueSaisieState extends State<VueSaisie> {
 
   @override
   Widget build(BuildContext context) {
+    final clavier = clavierAffiche(context);
     return Chargeur<_DonneesNotes>(
       cle: (_etat.anneeId, widget.classeId, _etat.version),
       charger: _charger,
-      builder: _contenu,
+      builder: (context, d) => _contenu(context, d, clavier),
     );
   }
 
-  Widget _contenu(BuildContext context, _DonneesNotes d) {
+  /// [clavier] : le clavier à l'écran est affiché, le tableau a besoin de la
+  /// place des en-têtes (choix de la classe, du mois, résumé).
+  Widget _contenu(BuildContext context, _DonneesNotes d, bool clavier) {
     if (_etat.anneeCourante == null) {
       return _Vide(
         message: 'Aucune année scolaire. Créez-en une dans les paramètres '
@@ -352,12 +362,18 @@ class _VueSaisieState extends State<VueSaisie> {
         calendrier: d.calendrier,
         casesEvaluees: d.casesEvaluees,
         moisVerrouilles: d.moisVerrouilles,
+        reduit: clavier,
       );
     }
 
+    // Même nombre d'enfants dans les deux cas : le tableau garde son état (case
+    // ouverte, focus) quand le clavier s'ouvre ou se ferme.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [haut, Expanded(child: corps)],
+      children: [
+        clavier ? const SizedBox.shrink() : haut,
+        Expanded(child: corps),
+      ],
     );
   }
 }
@@ -406,10 +422,7 @@ class _Selection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          RangeeAdaptative(
             children: [
               ChoixClasse(
                 classes: classes,
