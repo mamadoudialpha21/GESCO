@@ -33,5 +33,40 @@ enum TailleEcran {
 /// Vrai quand le clavier à l'écran est affiché : la hauteur disponible est
 /// alors réduite, les pages à tableau libèrent la place en masquant leurs
 /// en-têtes (ils reviennent quand le clavier se ferme).
-bool clavierAffiche(BuildContext context) =>
-    MediaQuery.viewInsetsOf(context).bottom > 0;
+///
+/// Le [Scaffold] retire la hauteur du clavier du MediaQuery de son contenu :
+/// l'information est donc lue au-dessus de lui, par [FournisseurClavier], et
+/// transmise par [EtatClavier]. Sans fournisseur (page affichée seule), on lit
+/// le MediaQuery.
+bool clavierAffiche(BuildContext context) => EtatClavier.de(context);
+
+/// Indique aux pages si le clavier à l'écran est affiché.
+class EtatClavier extends InheritedWidget {
+  const EtatClavier({super.key, required this.affiche, required super.child});
+
+  final bool affiche;
+
+  static bool de(BuildContext context) {
+    final etat = context.dependOnInheritedWidgetOfExactType<EtatClavier>();
+    return etat?.affiche ?? MediaQuery.viewInsetsOf(context).bottom > 0;
+  }
+
+  @override
+  bool updateShouldNotify(EtatClavier ancien) => ancien.affiche != affiche;
+}
+
+/// À placer au-dessus du [Scaffold] : lit la hauteur du clavier et la transmet
+/// à tout le contenu. Seule la lecture du MediaQuery se refait quand le clavier
+/// bouge ; [child] (le même objet) n'est reconstruit que si le clavier passe de
+/// caché à affiché ou l'inverse.
+class FournisseurClavier extends StatelessWidget {
+  const FournisseurClavier({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => EtatClavier(
+        affiche: MediaQuery.viewInsetsOf(context).bottom > 0,
+        child: child,
+      );
+}

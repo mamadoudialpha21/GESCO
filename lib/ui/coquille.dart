@@ -207,18 +207,16 @@ class _CoquilleState extends State<Coquille> {
               ],
             );
 
-            switch (taille) {
-              case TailleEcran.telephone:
-                return Scaffold(
+            final Widget ecran = switch (taille) {
+              TailleEcran.telephone => Scaffold(
                   body: SafeArea(child: contenu),
                   bottomNavigationBar: _BarreNavigationTelephone(
                     destinations: visibles,
                     index: index,
                     onSelection: allerIndex,
                   ),
-                );
-              case TailleEcran.tablette:
-                return Scaffold(
+                ),
+              TailleEcran.tablette => Scaffold(
                   body: Row(
                     children: [
                       _MenuCompact(
@@ -230,9 +228,8 @@ class _CoquilleState extends State<Coquille> {
                       Expanded(child: contenu),
                     ],
                   ),
-                );
-              case TailleEcran.ordinateur:
-                return Scaffold(
+                ),
+              TailleEcran.ordinateur => Scaffold(
                   body: Row(
                     children: [
                       _MenuLateral(
@@ -244,8 +241,10 @@ class _CoquilleState extends State<Coquille> {
                       Expanded(child: contenu),
                     ],
                   ),
-                );
-            }
+                ),
+            };
+            // Au-dessus du Scaffold : lui seul voit la hauteur du clavier.
+            return FournisseurClavier(child: ecran);
           },
         );
       },
