@@ -5,7 +5,6 @@ import 'package:gesco/data/depots/etablissement_depot.dart';
 import 'package:gesco/data/depots/matiere_depot.dart';
 import 'package:gesco/data/erreurs.dart';
 import 'package:gesco/data/gesco_database.dart';
-import 'package:gesco/data/modeles_donnees.dart';
 import 'package:gesco/data/schema.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';

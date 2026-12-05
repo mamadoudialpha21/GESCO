@@ -6,6 +6,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Version de Flutter figée : le même code donne le même résultat d'un jour à
+# l'autre (« stable » seul change sans prévenir). Version avec laquelle les
+# tests, l'APK et l'installateur ont été validés ; la changer est un choix, à
+# faire en relisant les résultats de l'analyse et des tests.
+env:
+  FLUTTER_VERSION: '3.50.2'
+
 jobs:
   tests:
     name: Analyse et tests
@@ -18,6 +25,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       # SQLite natif pour les tests de la base de données.
@@ -30,10 +38,9 @@ jobs:
       - name: Dépendances
         run: flutter pub get
 
-      # L'analyse signale les avertissements de style sans bloquer la suite :
-      # ce sont les tests et la compilation qui décident du succès.
-      - name: Analyse statique (informative)
-        continue-on-error: true
+      # Bloquante : une erreur ou un avertissement fait échouer le workflow.
+      # Les « infos » (avis de dépréciation, style) ne bloquent pas.
+      - name: Analyse statique
         run: flutter analyze --no-fatal-infos
 
       - name: Tests (moteur de calcul, base de données, interface)
@@ -110,6 +117,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Générer les dossiers de plateforme
@@ -167,8 +175,7 @@ jobs:
 
   android:
     name: Compilation de l'APK Android
-    # TEMPORAIRE (mise au point de la compilation Android) : tâche lancée en
-    # parallèle des tests. À remettre en « needs: tests » une fois l'APK validé.
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -181,6 +188,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Générer les dossiers de plateforme

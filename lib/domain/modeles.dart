@@ -74,12 +74,12 @@ class Saisie {
   int? get centiemesSaisis => brut ?? centiemes;
 
   @override
-  bool operator ==(Object autre) =>
-      autre is Saisie &&
-      autre.etat == etat &&
-      autre.centiemes == centiemes &&
-      autre.brut == brut &&
-      autre.bareme == bareme;
+  bool operator ==(Object other) =>
+      other is Saisie &&
+      other.etat == etat &&
+      other.centiemes == centiemes &&
+      other.brut == brut &&
+      other.bareme == bareme;
 
   @override
   int get hashCode => Object.hash(etat, centiemes, brut, bareme);

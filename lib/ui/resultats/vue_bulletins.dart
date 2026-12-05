@@ -8,7 +8,6 @@ import '../../app/construire_classement.dart';
 import '../../app/etat_app.dart';
 import '../../data/erreurs.dart';
 import '../../data/modeles_donnees.dart';
-import '../../documents/elements_pdf.dart';
 import '../../documents/modele_bulletin.dart';
 import '../../documents/ouvrir_document.dart';
 import '../../documents/pdf_bulletin.dart';
