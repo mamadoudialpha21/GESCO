@@ -28,12 +28,14 @@ essayé à la main sur un vrai PC** (voir plus bas).
 
 ## Ce que « vérifié » veut dire ici
 
-**Résultat réel du dernier passage complet sur GitHub** (Windows, Flutter stable) :
+**Résultat réel du dernier passage complet sur GitHub** (Flutter 3.50.2, figé dans
+le workflow) :
 
 | Contrôle | Résultat |
 |---|---|
-| Analyse statique du code | 0 erreur, 0 avertissement |
-| Tests automatiques (moteur de calcul, base de données, migrations, dépôts, interface, PDF, Excel) | **plus de 1 580 réussis, 0 échec** |
+| Analyse statique du code (bloquante pour les erreurs et avertissements) | 0 erreur, 0 avertissement ; 116 remarques d'information qui ne bloquent pas (107 avis de dépréciation de `package:flutter/material.dart`, 9 guillemets de style) |
+| Tests automatiques (moteur de calcul, base de données, migrations, dépôts, interface téléphone / tablette / PC, PDF, Excel) | **2 033 réussis, 0 échec** |
+| Compilation Android (`flutter build apk --release`) | Réussie (APK de 77 Mo), aucune permission Internet |
 | Compilation Windows (`flutter build windows --release`) | Réussie |
 | Démarrage de `gesco.exe` sur Windows | L'application s'ouvre, la base est créée au bon endroit et le contrôle d'intégrité est correct |
 | Installateur `GESCO-Setup-0.5.0.exe` (Inno Setup) | Produit par le même passage |
@@ -53,11 +55,15 @@ sur un vrai PC. Rien de cela n'est considéré comme fonctionnel tant que la lis
    ce dossier, y compris le dossier caché `.github`.
 2. Ouvrez l'onglet **Actions** : le workflow « GESCO - tests et installateur
    Windows » se lance seul (ou bouton *Run workflow*).
-3. Le premier job (`Analyse et tests`) lance les tests. L'analyse statique y est
-   informative : un avertissement de style n'arrête rien, c'est l'échec d'un
-   test ou de la compilation qui est bloquant. Le second job (`Compilation et
-   installateur .exe`) compile l'application et produit `GESCO-Setup-0.5.0.exe`,
-   téléchargeable en bas de la page de l'exécution (*Artifacts*).
+3. Le premier job (`Analyse et tests`) lance l'analyse statique puis les tests.
+   Une erreur ou un avertissement de l'analyse, ou un test en échec, arrête
+   tout ; les simples remarques d'information (dépréciations, style) n'arrêtent
+   rien. Les deux jobs suivants ne démarrent que si le premier est vert :
+   `Compilation et installateur .exe` produit `GESCO-Setup-0.5.0.exe` et
+   `Compilation de l'APK Android` produit `app-release.apk`. Les deux sont
+   téléchargeables en bas de la page de l'exécution (*Artifacts*). La version de
+   Flutter est figée dans `.github/workflows/build-windows.yml`
+   (`FLUTTER_VERSION`).
 4. Si une étape devient rouge, copiez-moi son message d'erreur : je corrige.
 
 ### Option B — sur votre PC Windows
