@@ -183,6 +183,53 @@ moins une classe avec 3 élèves et 2 matières (coefficients différents).
 | K3 | Comparer la feuille `moyennes` avec l'écran Résultats pour un élève | Mêmes moyennes, mêmes rangs |
 | K4 | Décocher JSON et le détail par matière | Un seul fichier ; la feuille `moyennes_matieres` ne contient que les titres |
 
+## L. Impression directe, aperçu, téléphone et tablette (version 0.5.0)
+
+Ces lignes n'ont **jamais été essayées** : l'APK est compilé par GitHub et
+l'interface est testée par des tests automatiques (avec un faux service
+d'impression), mais aucun téléphone ni aucune imprimante n'a été utilisé. À faire
+sur un vrai PC Windows (L1 à L6) puis sur un vrai téléphone ou une vraie tablette
+Android (L7 à L20).
+
+### Impression directe avec aperçu (Windows)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| L1 | Résultats → Bulletins → créer un bulletin → **Aperçu et impression** | Une page « Aperçu · nom du fichier » s'ouvre avec les pages du PDF, lisibles, dans l'ordre |
+| L2 | Dans l'aperçu, **Imprimer** | La boîte d'impression de Windows s'ouvre ; choisir une vraie imprimante (ou « Microsoft Print to PDF ») : une page A4 par élève, rien de coupé |
+| L3 | Dans la boîte d'impression, annuler | Message « Impression annulée. » ; rien d'imprimé |
+| L4 | Imprimer pour de bon | Message « Document envoyé à l'impression. » et la feuille sort |
+| L5 | Notes → **Fiche de notes** → créer → **Aperçu et impression** | Même aperçu ; la fiche s'imprime lisiblement (colonnes de notes vides pour la saisie à la main) |
+| L6 | Le bouton **Ouvrir le dossier** (et le PDF créé dans Documents\GESCO) | Toujours présents ; l'export PDF n'a pas disparu au profit de l'impression |
+
+### Interface sur téléphone (largeur inférieure à 600 px)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| L7 | Installer l'APK (téléchargé depuis l'onglet Actions de GitHub, élément **GESCO-apk-android**) ; autoriser l'installation hors Play Store | GESCO s'installe sous le nom « GESCO » ; il s'ouvre sans demander d'accès à Internet |
+| L8 | Regarder le bas de l'écran | Barre de navigation : Tableau de bord, Inscriptions, Notes, Résultats, **Plus** ; **Plus** ouvre la liste des autres pages (Fichiers Excel, Paramètres, Sécurité) |
+| L9 | Ouvrir une page de **Plus** puis revenir | **Plus** reste sélectionné tant qu'on est sur une de ces pages |
+| L10 | Notes : regarder l'en-tête (classe, mois, résumé) | Les boutons et statistiques sont sur **une seule ligne qui défile** de gauche à droite, le tableau garde la place |
+| L11 | Notes : toucher une case | Le clavier **numérique** s'ouvre avec la virgule ; les boutons **Absent**, **Dispensé**, **Effacer**, la flèche ↑ (élève précédent) et **Suivant** apparaissent sous le tableau, avec le nom de l'élève et la matière |
+| L12 | Pendant la saisie, regarder l'écran | Le choix de la classe, du mois et le résumé sont **masqués** (seule la ligne « Enregistré automatiquement » reste) ; quand le clavier se ferme ils reviennent, et la case ouverte n'est pas perdue |
+| L13 | Taper une note, **Suivant**, **Absent** sur une autre case, **Effacer** une troisième | Note enregistrée ; « ABS » dans la case absente ; case vide remise à vide ; **aucun zéro** n'est créé pour une case vide ou absente |
+| L14 | Paramètres → Établissement : choisir un logo | L'aperçu du logo et les boutons passent **à la ligne** (rien ne dépasse de l'écran) |
+| L15 | Faire pivoter le téléphone, ou ouvrir sur une tablette | Menu réduit sur le côté à partir de 600 px, menu complet à partir de 1024 px ; rien ne déborde ; la grille de notes défile avec le doigt |
+
+### Fichiers sur Android
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| L16 | Résultats → Bulletins → créer un bulletin | Pas de bouton « Ouvrir le dossier » (impossible sur Android) ; boutons **Partager** et **Aperçu et impression** présents |
+| L17 | **Partager** | La feuille de partage du téléphone s'ouvre (WhatsApp, Gmail, Drive...) ; le PDF arrive intact chez le destinataire |
+| L18 | Ouvrir un PDF créé (bouton d'ouverture du fichier) | S'ouvre dans l'application PDF du téléphone ; s'il n'y en a pas, la feuille de partage s'ouvre à la place |
+| L19 | **Aperçu et impression** → Imprimer | La boîte d'impression d'Android s'ouvre (service d'impression installé, ou « Enregistrer au format PDF ») |
+| L20 | Sécurité → Sauvegardes : créer une sauvegarde | Pas de dossier externe ni de clé USB proposés ; un texte explique que la sauvegarde est dans l'espace de l'application ; **Partager** la copie vers Drive/WhatsApp/ordinateur avant de désinstaller l'application |
+
+> Rappel : la désinstallation de GESCO sur Android **efface ses données**.
+> Partagez une sauvegarde hors du téléphone avant toute désinstallation, et
+> après une réinstallation, restaurez-la depuis Sécurité → Sauvegardes.
+
 ## Si quelque chose ne va pas
 
 Envoyez-moi : le numéro de la ligne, ce que vous attendiez, ce que vous voyez, et

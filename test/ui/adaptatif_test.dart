@@ -238,7 +238,8 @@ void main() {
       expect(find.byKey(const Key('avancement')), findsNothing);
       expect(find.byKey(const Key('statut_enregistrement')), findsOneWidget);
       expect(find.byKey(const Key('champ_note')), findsOneWidget);
-      expect(find.byKey(const Key('case_0_0')), findsOneWidget);
+      // La case ouverte est le champ de saisie ; les autres cases sont toujours là.
+      expect(find.byKey(const Key('case_1_0')), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // Le clavier se ferme : tout revient, la case est toujours ouverte.

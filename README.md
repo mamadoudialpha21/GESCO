@@ -22,6 +22,7 @@ essayé à la main sur un vrai PC** (voir plus bas).
 | Résultats et impressions | Classement par mois, période et année ; bulletins PDF (8 styles) d'un élève ou de toute la classe ; résultats annuels ; appréciations automatiques ; fiche de notes et liste de classe imprimables | Testé (génération des PDF) ; **impression sur papier non vérifiée** |
 | Excel | 10 exports Excel, listes de notes vierges pour les enseignants, échange avec une autre base de données (Excel + JSON, `docs/ECHANGE_BASE_DE_DONNEES.md`) | Testé ; **ouverture dans Microsoft Excel non vérifiée** |
 | Sécurité | Connexion, rôles et permissions, journaux, sauvegarde et restauration | Testé ; **sauvegarde/restauration non essayées sur un vrai Windows** |
+| Android et impression | Interface adaptative (téléphone, tablette, PC), saisie des notes au doigt (clavier numérique, boutons Absent / Dispensé / Effacer), aperçu et impression directe des PDF (Windows et Android), partage des fichiers sur Android, couche `lib/platform/` pour les dossiers et l'ouverture des fichiers | APK compilé par GitHub, interface et service d'impression testés automatiquement ; **rien essayé sur un vrai téléphone ni sur une vraie imprimante** |
 | Gestion des enseignants | Emplois du temps, listes d'élèves par classe et matière, suivi de la saisie par enseignant | À faire |
 | Éditeur de formules, serveur local (Wi-Fi) et application Android « GESCO PROF » | Voir le cahier des charges | À faire |
 
@@ -82,6 +83,29 @@ sur un vrai PC. Rien de cela n'est considéré comme fonctionnel tant que la lis
 
 Après compilation, lancez `gesco.exe` et suivez `docs/VERIFICATION_MANUELLE.md`.
 
+### Android
+
+Le workflow compile aussi l'application Android (job « Compilation de l'APK
+Android », `flutter build apk --release`). Le fichier `app-release.apk` est
+téléchargeable en bas de la page de l'exécution (*Artifacts*, élément
+**GESCO-apk-android**).
+
+- L'APK est **signé avec la clé de débogage** de Flutter : il s'installe à la
+  main (autoriser l'installation d'applications inconnues) mais ne peut pas être
+  publié tel quel sur le Play Store.
+- GESCO ne demande **pas** la permission Internet ; le workflow fait échouer la
+  compilation si elle apparaissait. Il demande seulement la lecture des
+  fichiers et photos (choix d'un logo, d'une photo, d'un fichier Excel).
+- Les fichiers créés (bulletins, exports, sauvegardes) sont dans le dossier de
+  l'application, `Android/data/gn.gesco.gesco/files/GESCO`. On les envoie ailleurs
+  avec le bouton **Partager**. Le choix d'un dossier externe ou d'une clé USB pour
+  les sauvegardes n'est proposé que sur ordinateur.
+- **Désinstaller GESCO efface ses données** : partagez une sauvegarde hors du
+  téléphone avant.
+- L'application n'a jamais été lancée sur un vrai téléphone : le démarrage, la
+  base de données et l'impression sur Android sont à vérifier avec la section L
+  de `docs/VERIFICATION_MANUELLE.md`.
+
 ## Où sont les données ?
 
 Sous Windows : `%APPDATA%\gn.gesco\gesco\gesco.db`. Ce dossier est conservé
@@ -104,6 +128,8 @@ lib/documents/      PDF : bulletins (8 styles), classements, listes, fiches de n
 lib/import_export/  Exports Excel, échange avec une autre base, imports
 lib/tableur/        Lecture et écriture des classeurs .xlsx
 lib/sauvegarde/     Sauvegarde et restauration de la base
+lib/platform/       Système hôte : dossiers, ouverture et partage de fichiers,
+                    impression (Windows, Android)
 lib/ui/             Écrans : tableau de bord, inscriptions, notes, évaluations,
                     résultats, Excel, paramètres, sécurité
 test/               Tests du moteur, de la base, des migrations, de l'interface,
@@ -130,6 +156,14 @@ envoyer sur GitHub.
   que Riverpod : une dépendance de moins à résoudre.
 - **Pas de mode WAL** : le journal SQLite par défaut garde un seul fichier, ce
   qui simplifie la sauvegarde sur clé USB.
-- Interface pensée d'abord pour l'ordinateur (menu latéral, grille de notes
-  défilante). Sous 760 px de large le menu devient une barre en bas ; la mise
-  au point complète pour tablettes et téléphones est prévue à l'étape 11.
+- Interface adaptative d'après la largeur de la fenêtre : moins de 600 px
+  (téléphone) barre de navigation en bas avec un bouton « Plus » ; de 600 à
+  1023 px (tablette) menu réduit sur le côté ; à partir de 1024 px (ordinateur)
+  menu complet. Sur mobile, la grille de notes s'utilise au doigt (clavier
+  numérique, boutons sous le tableau) et ses en-têtes se replient quand le
+  clavier est ouvert.
+- Tout ce qui dépend du système (dossiers, ouverture et partage de fichiers,
+  impression) passe par `lib/platform/` : Windows ouvre avec `start`, Android
+  avec l'application choisie par le système ou la feuille de partage.
+- Impression : aperçu des pages puis boîte d'impression du système (paquet
+  `printing`) ; l'export PDF reste disponible.
