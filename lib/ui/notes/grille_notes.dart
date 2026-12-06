@@ -512,8 +512,8 @@ class _GrilleNotesState extends State<GrilleNotes> {
     return 'coef ${formaterCoefficient(valeur)}${h.constantSur(mois) ? '' : '*'}';
   }
 
-  /// Formule C : les moyennes de semestre et d'année peuvent dépasser 20, aucun
-  /// seuil ni code couleur ne s'y applique.
+  /// Formule C ou formule de l'administrateur : les moyennes de semestre et
+  /// d'année peuvent dépasser 20, aucun seuil ni code couleur ne s'y applique.
   bool get _echelleDepassable => moyennesPeuventDepasserVingt(
         widget.config,
         widget.calendrier,
@@ -633,11 +633,11 @@ class _GrilleNotesState extends State<GrilleNotes> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_echelleDepassable && !widget.reduit)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: BandeauAvertissement(
-              FormuleSemestre.avertissementEchelle,
-              key: Key('avertissement_echelle'),
+              avertissementEchelle(widget.calendrier),
+              key: const Key('avertissement_echelle'),
             ),
           )
         else

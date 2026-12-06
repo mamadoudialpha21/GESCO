@@ -1,6 +1,7 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../domain/calendrier.dart';
+import '../../domain/formules_calcul.dart';
 import '../../domain/niveaux.dart';
 import '../../domain/permissions.dart';
 import '../controle.dart';
@@ -68,8 +69,51 @@ class CalendrierDepot {
     }
   }
 
+  /// Formules de calcul enregistrées pour ce cycle (null : modèle GESCO, ou
+  /// calendrier illisible).
+  Future<FormulesCalcul?> _formulesEnregistrees(int anneeId, Cycle? cycle) async {
+    try {
+      return (await lire(anneeId, cycle: cycle)).formules;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Refuse de changer les formules d'une année archivée : cela recalculerait
+  /// les moyennes, mentions et décisions de ses bulletins déjà archivés.
+  Future<void> _verifierFormulesModifiables(
+    int anneeId,
+    FormulesCalcul? avant,
+    FormulesCalcul? apres,
+  ) async {
+    if (avant == apres) return;
+    final archivee = await _db.query(
+      'annee_scolaire',
+      columns: ['id'],
+      where: 'id = ? AND archivee = 1',
+      whereArgs: [anneeId],
+    );
+    if (archivee.isNotEmpty) {
+      throw const ErreurGesco(
+        'Cette année scolaire est archivée : ses formules de calcul ne peuvent '
+        'plus être modifiées. Rouvrez l\'année (Paramètres > Années scolaires) '
+        'pour les changer.',
+      );
+    }
+  }
+
+  /// Texte du journal : ce qui a changé dans les formules (vide si rien).
+  static String _detailsFormules(FormulesCalcul? avant, FormulesCalcul? apres) {
+    if (avant == apres) return '';
+    if (apres == null) return 'formules de calcul retirées (modèle GESCO)';
+    return avant == null
+        ? 'formules de calcul activées'
+        : 'formules de calcul modifiées';
+  }
+
   /// Enregistre le calendrier après validation. Si une note existe déjà, les
-  /// notes ne bougent pas : seuls les regroupements de mois changent.
+  /// notes ne bougent pas : seuls les regroupements de mois changent. Les
+  /// formules de calcul d'une année archivée ne peuvent plus changer.
   Future<void> enregistrer(
     int anneeId,
     Calendrier calendrier, {
@@ -89,6 +133,8 @@ class CalendrierDepot {
     if (existe.isEmpty) {
       throw const ErreurGesco('Année scolaire introuvable.');
     }
+    final formulesAvant = await _formulesEnregistrees(anneeId, cycle);
+    await _verifierFormulesModifiables(anneeId, formulesAvant, calendrier.formules);
     if (cycle == null) {
       await _db.insert(
         'config_calendrier',
@@ -102,11 +148,15 @@ class CalendrierDepot {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+    final changement = _detailsFormules(formulesAvant, calendrier.formules);
+    final nomCycle = cycle?.libelle ?? '';
     await controle.noter(
       'modification',
       'calendrier',
       id: anneeId,
-      details: cycle?.libelle ?? '',
+      details: changement.isEmpty
+          ? nomCycle
+          : (nomCycle.isEmpty ? changement : '$nomCycle : $changement'),
     );
   }
 
@@ -114,6 +164,11 @@ class CalendrierDepot {
   /// pour le calendrier général.
   Future<void> reinitialiser(int anneeId, {Cycle? cycle}) async {
     controle.exiger(Permission.parametresGerer, 'modifier les périodes');
+    await _verifierFormulesModifiables(
+      anneeId,
+      await _formulesEnregistrees(anneeId, cycle),
+      null,
+    );
     if (cycle == null) {
       await _db.delete(
         'config_calendrier',

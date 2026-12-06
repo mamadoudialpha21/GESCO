@@ -10,6 +10,7 @@ import '../../documents/polices_pdf.dart';
 import '../../domain/arrondi.dart';
 import '../../domain/calendrier.dart';
 import '../../domain/modeles.dart';
+import '../../domain/moteur_resultats.dart' show avertissementEchelle;
 import '../../domain/niveaux.dart';
 import '../../domain/permissions.dart';
 import '../../domain/statistiques.dart';
@@ -254,11 +255,12 @@ class _PageResultatsState extends State<PageResultats> {
         const SizedBox(height: 16),
         commandes,
         const SizedBox(height: 16),
-        // Formule C : les moyennes de semestre et d'année peuvent dépasser 20.
+        // Formule C ou formule de l'administrateur : les moyennes de semestre et
+        // d'année peuvent dépasser 20.
         if ((_vue == _Vue.classes ? comparees.first : calcul).echelleDepassable(portee)) ...[
-          const BandeauAvertissement(
-            FormuleSemestre.avertissementEchelle,
-            key: Key('avertissement_echelle'),
+          BandeauAvertissement(
+            avertissementEchelle((_vue == _Vue.classes ? comparees.first : calcul).calendrier),
+            key: const Key('avertissement_echelle'),
           ),
           const SizedBox(height: 16),
         ],

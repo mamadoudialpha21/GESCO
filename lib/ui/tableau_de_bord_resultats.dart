@@ -81,7 +81,8 @@ class SectionResultats extends StatelessWidget {
         const SizedBox(height: 12),
         if (synthese.classesHorsEchelle.isNotEmpty) ...[
           BandeauAvertissement(
-            'Formule C du semestre : la moyenne de l\'année de '
+            'Selon la formule de calcul du cycle (formule C ou formule de '
+            'l\'administrateur), la moyenne de l\'année de '
             '${synthese.classesHorsEchelle.join(', ')} peut dépasser 20. Ces '
             'classes n\'entrent ni dans la moyenne générale, ni dans le taux de '
             'réussite, ni dans le palmarès, et aucun code couleur ni seuil de '

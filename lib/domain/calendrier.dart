@@ -15,6 +15,7 @@ library;
 
 import 'dart:convert';
 
+import 'formules_calcul.dart';
 import 'niveaux.dart';
 import 'periodes.dart';
 
@@ -43,6 +44,15 @@ class PeriodeScolaire {
   /// Poids de la composition face à la moyenne des autres mois : avec 2, la
   /// moyenne de la période est (2 × composition + moyenne des mois) ÷ 3.
   final int poidsCompo;
+
+  /// Cette période telle que les formules la voient.
+  PeriodeFormule get versFormule => PeriodeFormule(
+        cle: cle,
+        libelle: libelle,
+        mois: mois,
+        moisCompo: moisCompo,
+        poidsCompo: poidsCompo,
+      );
 
   Map<String, Object?> toJson() => {
         'cle': cle,
@@ -158,6 +168,7 @@ class Calendrier {
     this.sequences = const [],
     this.moyenneMensuelle = true,
     this.ponderee = true,
+    this.formules,
   });
 
   final TypePeriodes type;
@@ -174,6 +185,25 @@ class Calendrier {
   /// tous les coefficients valent 1. Faux : moyenne simple, coefficients ignorés
   /// (somme des notes ÷ nombre de matières notées).
   final bool ponderee;
+
+  /// Formules de calcul écrites par l'administrateur pour ce cycle (une par
+  /// période et une pour l'année). Null : le cycle suit le modèle GESCO intégré.
+  /// Elles sont enregistrées avec le calendrier, donc propres à l'année scolaire.
+  final FormulesCalcul? formules;
+
+  /// Les périodes, telles que les formules les voient.
+  List<PeriodeFormule> get periodesFormules => [
+        for (final p in periodes) p.versFormule,
+      ];
+
+  /// Lettre des périodes dans la formule de l'année : S pour des semestres, T
+  /// pour des trimestres, C pour des compositions, P sinon.
+  String get prefixePeriode => switch (type) {
+        TypePeriodes.trimestres || TypePeriodes.deuxTrimestres => 'T',
+        TypePeriodes.semestres || TypePeriodes.semestresCompo => 'S',
+        TypePeriodes.compositions => 'C',
+        TypePeriodes.personnalise => 'P',
+      };
 
   /// Méthode de calcul de ce calendrier.
   MethodeCalcul get methode => switch (type) {
@@ -320,6 +350,8 @@ class Calendrier {
     List<PeriodeScolaire>? sequences,
     bool? moyenneMensuelle,
     bool? ponderee,
+    FormulesCalcul? formules,
+    bool sansFormules = false,
   }) =>
       Calendrier(
         type: type ?? this.type,
@@ -327,6 +359,7 @@ class Calendrier {
         sequences: sequences ?? this.sequences,
         moyenneMensuelle: moyenneMensuelle ?? this.moyenneMensuelle,
         ponderee: ponderee ?? this.ponderee,
+        formules: sansFormules ? null : (formules ?? this.formules),
       );
 
   bool get sequencesActives => sequences.isNotEmpty;
@@ -409,6 +442,10 @@ class Calendrier {
       toutCouvrir: methode != MethodeCalcul.compositions,
     );
     _verifierMethode(e);
+    final formulesCycle = formules;
+    if (formulesCycle != null && periodes.isNotEmpty) {
+      e.addAll(formulesCycle.erreurs(periodesFormules));
+    }
     if (sequences.isNotEmpty) {
       if (sequences.length > 9) e.add('Neuf séquences au maximum.');
       _verifierGroupes('séquence', sequences, e, toutCouvrir: true);
@@ -513,6 +550,7 @@ class Calendrier {
         'sequences': [for (final s in sequences) s.toJson()],
         'moyenneMensuelle': moyenneMensuelle,
         if (!ponderee) 'ponderee': false,
+        if (formules != null) 'formules': formules!.toJson(),
       };
 
   String toJsonString() => jsonEncode(toJson());
@@ -536,6 +574,9 @@ class Calendrier {
       ],
       moyenneMensuelle: json['moyenneMensuelle'] as bool? ?? true,
       ponderee: json['ponderee'] as bool? ?? true,
+      formules: json['formules'] == null
+          ? null
+          : FormulesCalcul.fromJson(json['formules'] as Map<String, dynamic>),
     );
   }
 
@@ -548,6 +589,7 @@ class Calendrier {
       other.type == type &&
       other.moyenneMensuelle == moyenneMensuelle &&
       other.ponderee == ponderee &&
+      other.formules == formules &&
       _memesGroupes(other.periodes, periodes) &&
       _memesGroupes(other.sequences, sequences);
 
@@ -556,6 +598,7 @@ class Calendrier {
         type,
         moyenneMensuelle,
         ponderee,
+        formules,
         Object.hashAll(periodes),
         Object.hashAll(sequences),
       );

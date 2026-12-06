@@ -27,12 +27,18 @@
 /// - le coefficient d'une matière (et son caractère facultatif) est celui du
 ///   **mois concerné** : un changement en cours d'année ne modifie pas les
 ///   mois déjà calculés (voir `historique_coefficients.dart`) ;
+/// - formules de l'administrateur ([Calendrier.formules]) : quand le calendrier
+///   du cycle en contient, la moyenne d'une période et celle de l'année sont
+///   calculées par ces formules, **à la place** du modèle ci-dessus (voir
+///   `formules_calcul.dart`). Une note utilisée par la formule qui manque donne
+///   « pas de moyenne » (jamais zéro), sauf dans moy(), somme(), min() et max() ;
 /// - rang : classement par moyenne décroissante, ex æquo = même rang
 ///   (1, 1, 3 ...).
 library;
 
 import 'arrondi.dart';
 import 'calendrier.dart';
+import 'formules_calcul.dart';
 import 'modeles.dart';
 import 'periodes.dart';
 
@@ -117,11 +123,28 @@ bool moyennesPeuventDepasserVingt(
   Calendrier calendrier,
   Portee portee,
 ) {
+  final formules = calendrier.formules;
+  if (formules != null) {
+    // Formules de l'administrateur : les bornes se calculent sur la formule.
+    if (portee.estMois) return false;
+    if (portee.estPeriode) {
+      final periode = portee.periodeChoisie!;
+      return calendrier.periodes.contains(periode) &&
+          formules.periodePeutDepasserVingt(periode.versFormule);
+    }
+    return formules.anneePeutDepasserVingt(calendrier.periodesFormules);
+  }
   if (config.formuleSemestre != FormuleSemestre.c || portee.estMois) return false;
   bool avecCompo(PeriodeScolaire p) => p.moisCompo != null && p.mois.contains(p.moisCompo);
   if (portee.estPeriode) return avecCompo(portee.periodeChoisie!);
   return calendrier.periodes.any(avecCompo);
 }
+
+/// Texte d'avertissement affiché quand les moyennes peuvent dépasser 20 : celui
+/// de la formule C du semestre, ou celui des formules de l'administrateur.
+String avertissementEchelle(Calendrier calendrier) => calendrier.formules != null
+    ? FormulesCalcul.avertissementEchelle
+    : FormuleSemestre.avertissementEchelle;
 
 class MoteurResultats {
   MoteurResultats({
@@ -196,20 +219,38 @@ class MoteurResultats {
     return false;
   }
 
+  /// Formules de l'administrateur qui s'appliquent à [periode] ; null quand la
+  /// période suit le modèle GESCO (pas de formules, ou séquence).
+  FormulesCalcul? _formulesDe(PeriodeScolaire periode) {
+    final formules = calendrier.formules;
+    if (formules == null) return null;
+    return calendrier.periodes.contains(periode) ? formules : null;
+  }
+
   // ------------------------------------------------- Périodes et année
 
   /// Moyenne sur une étendue (mois, période, séquence ou année).
   int? moyenne(DonneesEleve eleve, Portee portee) {
     if (portee.estMois) return moyenneMois(eleve, portee.moisChoisi!);
     if (portee.estPeriode) return _moyennePeriode(eleve, portee.periodeChoisie!);
-    return _moyenneDes([
+    final parPeriode = [
       for (final p in calendrier.periodes) moyenne(eleve, Portee.periode(p)),
-    ]);
+    ];
+    final formules = calendrier.formules;
+    if (formules != null) return formules.evaluerAnnee(parPeriode);
+    return _moyenneDes(parPeriode);
   }
 
   /// Moyenne d'une période : moyenne de ses mois, ou, quand elle a une
   /// composition, (poids × composition + moyenne des autres mois) ÷ (poids + 1).
   int? _moyennePeriode(DonneesEleve eleve, PeriodeScolaire periode) {
+    final formules = _formulesDe(periode);
+    if (formules != null) {
+      return formules.evaluerPeriode(
+        periode.versFormule,
+        (mois) => moyenneMois(eleve, mois),
+      );
+    }
     final compo = periode.moisCompo;
     if (compo == null || !periode.mois.contains(compo)) {
       return _moyenneDes([for (final mois in periode.mois) moyenneMois(eleve, mois)]);
@@ -287,14 +328,26 @@ class MoteurResultats {
   bool incomplet(DonneesEleve eleve, Portee portee) {
     if (portee.estMois) return moisIncomplet(eleve, portee.moisChoisi!);
     if (portee.estPeriode) {
-      return portee.periodeChoisie!.mois.any(
-        (mois) => moyenneMois(eleve, mois) == null || moisIncomplet(eleve, mois),
+      final periode = portee.periodeChoisie!;
+      // Avec une formule, seuls les mois qu'elle utilise comptent.
+      final formules = _formulesDe(periode);
+      final mois = formules == null
+          ? periode.mois
+          : formules.moisUtilises(periode.versFormule).toList();
+      return mois.any(
+        (m) => moyenneMois(eleve, m) == null || moisIncomplet(eleve, m),
       );
     }
-    return calendrier.periodes.any(
-      (p) => moyenne(eleve, Portee.periode(p)) == null ||
-          incomplet(eleve, Portee.periode(p)),
-    );
+    final periodes = calendrier.periodes;
+    final utilisees = calendrier.formules?.periodesUtilisees(periodes.length);
+    for (var i = 0; i < periodes.length; i++) {
+      if (utilisees != null && !utilisees.contains(i)) continue;
+      final portePeriode = Portee.periode(periodes[i]);
+      if (moyenne(eleve, portePeriode) == null || incomplet(eleve, portePeriode)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Note d'une matière sur une étendue : moyenne de ses notes mensuelles
@@ -307,6 +360,13 @@ class MoteurResultats {
     }
     if (portee.estPeriode) {
       final periode = portee.periodeChoisie!;
+      final formules = _formulesDe(periode);
+      if (formules != null) {
+        return formules.evaluerPeriode(
+          periode.versFormule,
+          (mois) => _valeur(eleve, matiereId, mois),
+        );
+      }
       final compo = periode.moisCompo;
       if (compo == null || !periode.mois.contains(compo)) {
         return _moyenneDes([
@@ -322,10 +382,13 @@ class MoteurResultats {
         periode.poidsCompo,
       );
     }
-    return _moyenneDes([
+    final parPeriode = [
       for (final p in calendrier.periodes)
         noteMatiere(eleve, matiereId, Portee.periode(p)),
-    ]);
+    ];
+    final formulesAnnee = calendrier.formules;
+    if (formulesAnnee != null) return formulesAnnee.evaluerAnnee(parPeriode);
+    return _moyenneDes(parPeriode);
   }
 
   /// Résultats de toute la classe sur une étendue (moyenne, rang, mention,

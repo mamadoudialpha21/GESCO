@@ -220,7 +220,24 @@ String _cleMethode(MethodeCalcul m) => switch (m) {
       MethodeCalcul.moyenneDesMois => 'moyenne_des_mois',
     };
 
-String _formuleMethode(Calendrier c, FormuleSemestre formule) => switch (c.methode) {
+String _formuleMethode(Calendrier c, FormuleSemestre formule) {
+  final formules = c.formules;
+  if (formules == null) return _formuleModeleGesco(c, formule);
+  // Formules écrites par l'administrateur : elles remplacent le modèle GESCO.
+  final lignes = <String>[];
+  for (final p in c.periodes) {
+    final texte = formules.periodes[p.cle] ?? '';
+    lignes.add('${p.libelle} = $texte');
+  }
+  final periodes = lignes.join(' ; ');
+  final depart = formules.modele.isEmpty
+      ? ''
+      : ' (point de départ : ${formules.modele})';
+  return 'Formules de l\'administrateur$depart. Moyenne d\'un mois = somme des '
+      'notes ÷ nombre de matières. $periodes ; année = ${formules.annee}.';
+}
+
+String _formuleModeleGesco(Calendrier c, FormuleSemestre formule) => switch (c.methode) {
       MethodeCalcul.compositions =>
         'Moyenne d\'une composition = somme des notes de la composition ÷ nombre de '
             'matières. Note finale = somme des moyennes des compositions ÷ nombre de '

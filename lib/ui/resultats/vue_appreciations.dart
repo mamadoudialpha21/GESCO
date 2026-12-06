@@ -262,7 +262,8 @@ class _EditeurState extends State<_Editeur> {
       children: [
         if (widget.calcul.echelleDepassable(widget.portee)) ...[
           const BandeauAvertissement(
-            'Formule C : les moyennes de cette étendue peuvent dépasser 20. GESCO ne '
+            'Selon la formule de calcul de ce cycle, les moyennes de cette étendue '
+            'peuvent dépasser 20. GESCO ne '
             'propose donc aucune appréciation automatique ni décision calculée ; vous '
             'pouvez toujours saisir les appréciations et la décision du conseil à la main.',
             key: Key('appr_avertissement_echelle'),

@@ -286,8 +286,8 @@ class Bulletin {
   /// Note imprimée sous la synthèse quand les moyennes de l'étendue peuvent
   /// dépasser 20 (formule C du semestre).
   static const String noteHorsEchelle =
-      'Formule C : la moyenne peut dépasser 20. Elle n\'est pas tronquée ; '
-      'aucune mention ni décision n\'est calculée.';
+      'La moyenne peut dépasser 20 (selon la formule de calcul du cycle). Elle '
+      'n\'est pas tronquée ; aucune mention ni décision n\'est calculée.';
 
   /// Moyenne générale telle qu'elle s'imprime : « 14,50 / 20 », ou « 27,11 »
   /// sans « / 20 » quand elle peut dépasser 20. Vide s'il n'y a pas de moyenne.

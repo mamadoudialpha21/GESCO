@@ -263,7 +263,11 @@ class _EditeurPeriodesState extends State<_EditeurPeriodes> {
       final modele = _type == TypePeriodes.compositions
           ? Calendrier.compositions
           : Calendrier.semestresCompo;
-      return modele.copyWith(moyenneMensuelle: _moyenneMensuelle, ponderee: _ponderee);
+      return modele.copyWith(
+        moyenneMensuelle: _moyenneMensuelle,
+        ponderee: _ponderee,
+        formules: widget.calendrier.formules,
+      );
     }
     PeriodeScolaire versPeriode(_Groupe g) => PeriodeScolaire(
           cle: g.cle,
@@ -276,6 +280,9 @@ class _EditeurPeriodesState extends State<_EditeurPeriodes> {
       sequences: [for (final g in _sequences) versPeriode(g)],
       moyenneMensuelle: _moyenneMensuelle,
       ponderee: _ponderee,
+      // Les formules de l'administrateur suivent le calendrier : si les périodes
+      // ne leur correspondent plus, l'enregistrement est refusé (voir plus bas).
+      formules: widget.calendrier.formules,
     );
   }
 
@@ -285,7 +292,12 @@ class _EditeurPeriodesState extends State<_EditeurPeriodes> {
     final calendrier = _calendrier();
     final erreurs = calendrier.erreurs();
     if (erreurs.isNotEmpty) {
-      afficherMessage(context, erreurs.join('\n'), erreur: true);
+      final aide = erreurs.any((e) => e.startsWith('Formule'))
+          ? '\nCes périodes ne correspondent plus aux formules de ce cycle : '
+              'ouvrez « Formules de calcul » pour les corriger ou revenir au '
+              'modèle GESCO, puis recommencez.'
+          : '';
+      afficherMessage(context, '${erreurs.join('\n')}$aide', erreur: true);
       return;
     }
     final ok = await executer(

@@ -5,13 +5,15 @@ import 'onglet_annees.dart';
 import 'onglet_classes_matieres.dart';
 import 'onglet_enseignants.dart';
 import 'onglet_etablissement.dart';
+import 'onglet_formules.dart';
 import 'onglet_notation.dart';
 import 'onglet_periodes.dart';
 import 'onglet_programmes.dart';
 import 'onglet_resultats.dart';
 
 /// Espace de configuration : établissement, années, classes et matières,
-/// cycles et programmes, enseignants, notation, périodes, mentions et décisions.
+/// cycles et programmes, enseignants, notation, périodes, formules de calcul,
+/// mentions et décisions.
 class PageParametres extends StatelessWidget {
   const PageParametres({super.key, required this.etat});
 
@@ -20,7 +22,7 @@ class PageParametres extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 8,
+      length: 9,
       child: Column(
         children: [
           Container(
@@ -44,6 +46,10 @@ class PageParametres extends StatelessWidget {
                 Tab(text: 'Notation', icon: Icon(Icons.rule)),
                 Tab(text: 'Périodes', icon: Icon(Icons.date_range_outlined)),
                 Tab(
+                  text: 'Formules de calcul',
+                  icon: Icon(Icons.functions),
+                ),
+                Tab(
                   text: 'Mentions et décisions',
                   icon: Icon(Icons.emoji_events_outlined),
                 ),
@@ -61,6 +67,7 @@ class PageParametres extends StatelessWidget {
                 OngletEnseignants(etat: etat),
                 OngletNotation(etat: etat),
                 OngletPeriodes(etat: etat),
+                OngletFormules(etat: etat),
                 OngletResultats(etat: etat),
               ],
             ),
