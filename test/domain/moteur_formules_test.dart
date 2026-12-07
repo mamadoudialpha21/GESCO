@@ -86,7 +86,7 @@ void main() {
         final ecrite = moteur([e], avecModele(cal, cle));
         final integree = moteur([e], cal, formule: formules[cle]!);
         for (final portee in [s1, s2, annee]) {
-          expect(ecrite.moyenne(e, portee), integree.moyenne(e, portee), reason: '$cle');
+          expect(ecrite.moyenne(e, portee), integree.moyenne(e, portee), reason: cle);
           for (final matiere in [1, 2]) {
             expect(
               ecrite.noteMatiere(e, matiere, portee),

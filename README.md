@@ -21,7 +21,7 @@ main sur un vrai PC ni sur un vrai téléphone** (voir plus bas).
 | Coefficients et archivage | Un coefficient modifié s'applique à partir d'un mois choisi (les mois déjà notés gardent le leur, les bulletins le signalent) ; une matière ou une classe s'archive à partir d'un mois sans effacer ses notes (`docs/REGLES_DE_CALCUL.md`) | Testé |
 | Formule du semestre | Trois formules (A, B, C) au choix **par année scolaire**, A par défaut ; la formule C peut dépasser 20 et n'applique alors ni seuil ni mention | Testé ; **règle à valider avec la pratique de l'établissement** |
 | Accès | Premier démarrage : « Créer un administrateur » (code de récupération affiché une fois) ou « Utiliser sans compte » ; comptes et rôles activables plus tard sans perdre de données (`docs/ACCES_ET_COMPTES.md`) | Testé |
-| Paramètres | Établissement et logo, années, classes, matières, enseignants, notation, périodes, résultats, cycles et programmes | Testé |
+| Paramètres | Établissement et logo, années, classes, matières, enseignants, notation, périodes, formules de calcul, résultats, cycles et programmes | Testé |
 | Inscriptions | Fiches élèves, réinscription, photo, recherche, import d'élèves depuis Excel | Testé ; **fiche élève complète imprimable : à faire** |
 | Notes | Saisie par classe et par mois, évaluations, absent / dispensé, case vide ≠ 0, import des notes depuis Excel | Testé |
 | Résultats et impressions | Classement par mois, période et année ; bulletins PDF (8 styles, dont le « Modèle Guinée » mensuel, composition, semestre et annuel avec ministère, IRE, DCE, drapeau, signature et cachet) d'un élève ou de toute la classe ; résultats annuels ; appréciations automatiques ; fiche de notes et liste de classe imprimables | Testé (génération des PDF) ; **impression sur papier non vérifiée** |
@@ -29,7 +29,8 @@ main sur un vrai PC ni sur un vrai téléphone** (voir plus bas).
 | Sécurité | Connexion, rôles et permissions, journaux, sauvegarde et restauration | Testé ; **sauvegarde/restauration non essayées sur un vrai Windows** |
 | Android et impression | Interface adaptative (téléphone, tablette, PC), saisie des notes au doigt (clavier numérique, boutons Absent / Dispensé / Effacer), aperçu et impression directe des PDF (Windows et Android), partage des fichiers sur Android, couche `lib/platform/` pour les dossiers et l'ouverture des fichiers | APK compilé par GitHub, interface et service d'impression testés automatiquement ; **rien essayé sur un vrai téléphone ni sur une vraie imprimante** |
 | Gestion des enseignants | Emplois du temps, listes d'élèves par classe et matière, suivi de la saisie par enseignant | À faire |
-| Éditeur de formules, serveur local (Wi-Fi) et application Android « GESCO PROF » | Voir le cahier des charges | À faire |
+| Formules de calcul de l'administrateur | Par cycle et par année scolaire, l'administrateur choisit le modèle GESCO ou écrit une formule par période et pour l'année (`moy`, `somme`, `min`, `max`, `arrondi`, mois, périodes) ; vérification en français avant activation, test sur des notes fictives, retour au modèle, verrou d'une année archivée, journal ; le logiciel applique ces formules partout (résultats, rangs, bulletins, exports). Règles 64 à 84 de `docs/REGLES_DE_CALCUL.md` | Testé ; **pas de formule par classe ni par matière, pas de modèles enregistrés par l'utilisateur ; jamais essayé à la main** |
+| Serveur local (Wi-Fi) et application Android « GESCO PROF » | Voir le cahier des charges | À faire |
 
 ## Ce que « vérifié » veut dire ici
 
@@ -38,8 +39,8 @@ le workflow) :
 
 | Contrôle | Résultat |
 |---|---|
-| Analyse statique du code (bloquante pour les erreurs et avertissements) | 0 erreur, 0 avertissement ; 116 remarques d'information qui ne bloquent pas (107 avis de dépréciation de `package:flutter/material.dart`, 9 guillemets de style) |
-| Tests automatiques (moteur de calcul, base de données, migrations, dépôts, interface téléphone / tablette / PC, PDF, Excel, CSV) | **2 034 réussis, 0 échec** |
+| Analyse statique du code (bloquante pour les erreurs et avertissements) | 0 erreur, 0 avertissement ; 118 remarques d'information qui ne bloquent pas (109 avis de dépréciation de `package:flutter/material.dart`, 9 guillemets de style) |
+| Tests automatiques (moteur de calcul, base de données, migrations, dépôts, interface téléphone / tablette / PC, PDF, Excel, CSV) | **2 196 réussis, 0 échec** |
 | Parcours complet sur base vide (`test/app/parcours_complet_test.dart`) | Réussi : établissement, année, classe, matières, élèves, fiche de notes, saisie (absent, dispensé, case vide), classement, bulletins, exports Excel et CSV relus, sauvegarde, réouverture, restauration, nouvelle année ; résultats attendus calculés à la main |
 | Compilation Android (`flutter build apk --release`) | Réussie (APK de 77 Mo), aucune permission Internet |
 | Compilation Windows (`flutter build windows --release`) | Réussie |

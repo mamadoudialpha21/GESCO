@@ -334,3 +334,164 @@ méthode « Ancienne méthode » (moyenne des mois) reste disponible par cycle.
 63. Changer de formule sur l'année courante recalcule immédiatement tout (les
     résultats ne sont jamais stockés : règle 3) ; les bulletins déjà exportés en PDF ne
     changent pas, il faut les générer de nouveau.
+
+## Formules de calcul écrites par l'administrateur
+
+Ces règles s'ajoutent au modèle GESCO ci-dessus (règles 1 à 63). **Sans formules
+activées, rien ne change** : le cycle suit le modèle GESCO, comme avant.
+
+### Principe
+
+64. **Où** : Paramètres > **Formules de calcul**. Pour chaque cycle (maternelle,
+    primaire, collège, lycée, et « Autres classes » pour les classes sans cycle),
+    l'administrateur choisit « Modèle GESCO » ou « Mes formules ». Avec « Mes
+    formules », il écrit **une formule par période** (semestre, trimestre ou
+    composition, selon le calendrier du cycle) et **une formule pour l'année**.
+    Seul un administrateur (permission « gérer les paramètres ») peut les modifier.
+65. **Par année et par cycle** : les formules sont enregistrées avec le calendrier du
+    cycle, donc **propres à l'année scolaire**. Modifier les formules d'une année ne
+    change jamais les résultats des années passées. Aucune migration : une année
+    existante n'a pas de formules, donc reste sur le modèle GESCO.
+66. **Ce que la formule reçoit** : la **moyenne de l'élève pour un mois** (règle 8 :
+    somme des notes × coefficients ÷ somme des coefficients, notes absentes ou
+    dispensées exclues) ; pour la note d'une matière, la note de la matière ce
+    mois-là. La formule de l'année reçoit les **moyennes de période déjà arrondies au
+    centième** (règle 11). Le calcul de la moyenne d'un mois n'est pas modifiable ici
+    (la pondération se règle dans Paramètres > Périodes).
+67. **Étendue** : les formules remplacent le modèle GESCO pour les **périodes du
+    calendrier** et pour l'**année**. Les séquences (quand elles sont activées) et les
+    mois ne changent pas : une séquence reste la moyenne simple de ses mois. Quand un
+    cycle a des formules, le réglage « formule du semestre A / B / C » (Paramètres >
+    Résultats) n'a plus d'effet sur ce cycle ; il reste enregistré et s'applique de
+    nouveau si les formules sont retirées. Les seuils de mention, de décision et
+    d'admission restent ceux de Paramètres > Résultats.
+
+### Écriture d'une formule
+
+68. **Nombres** : `2`, `0,5` ou `0.5`. **Opérations** : `+` `-` `*` `/` (aussi `×` et
+    `÷`) et les parenthèses ; la multiplication et la division passent avant
+    l'addition et la soustraction ; à priorité égale, de gauche à droite. Majuscules,
+    minuscules et accents sont sans importance.
+69. **Variables d'une formule de période** : les mois de la période (`octobre`,
+    `novembre`, `décembre`, `janvier`, `février`, `mars`, `avril`, `mai`, `juin`), et
+    `compo`, qui désigne le mois de composition de la période (janvier au semestre 1,
+    juin au semestre 2 ; absent si la période n'a pas de composition). Un mois qui
+    n'est pas dans la période est refusé. **Variables de la formule de l'année** :
+    `P1`, `P2`... ou `S1`, `T1`, `C1` (la lettre est sans importance) pour la
+    première, la deuxième... période.
+70. **Fonctions** : `moy(a; b; c)` (moyenne ; aussi `moyenne`), `somme(a; b)`,
+    `min(a; b)`, `max(a; b)`, `arrondi(x)` (arrondi au centième, le demi vers le
+    haut). Les valeurs se séparent par un point-virgule ; une virgule entre deux
+    chiffres est une virgule décimale (`moy(12,5)` vaut 12,5).
+71. **Calcul exact** : les formules sont calculées en fractions d'entiers, sans
+    nombre à virgule flottante. Seul le résultat final est arrondi, **au centième, le
+    demi vers le haut**. Un résultat **négatif** n'est pas une moyenne : il est refusé
+    à la validation quand il est possible, et donne « pas de moyenne » à l'exécution.
+    Une division par zéro donne « pas de moyenne » ; si elle est certaine, elle est
+    refusée à la validation.
+72. **Notes manquantes : jamais zéro.** Une formule qui utilise une valeur absente (note
+    non saisie, absent, dispensé) n'a **pas de résultat** (« — »), sauf à l'intérieur
+    de `moy`, `somme`, `min` et `max`, qui ignorent les valeurs absentes (s'il n'en
+    reste aucune, pas de résultat). ⚠ **Différence avec le modèle GESCO** : les formules
+    A et B intégrées calculent avec les parties présentes (règle 57) ; une formule écrite
+    `(2 * janvier + octobre + novembre + décembre) / 5` n'a pas de résultat dès qu'un
+    mois manque. Pour tolérer l'absence d'un mois, l'écrire dans `moy(...)`. De même
+    la formule de l'année `(S1 + S2) / 2` n'a pas de résultat tant que le semestre 2
+    est vide, alors que le modèle GESCO retient alors le semestre 1 ; `moy(S1; S2)`
+    reproduit le comportement du modèle.
+73. **« Notes incomplètes »** : seuls les mois et les périodes que la formule utilise
+    comptent. Une formule qui n'utilise pas juin ne rend pas l'année incomplète
+    quand juin manque.
+
+### Validation et test avant activation
+
+74. **Rien n'est activé tant qu'une formule est incorrecte.** À chaque frappe, GESCO
+    vérifie chaque formule et affiche, en français, ce qui ne va pas : formule vide,
+    parenthèse oubliée ou en trop, opérateur oublié, fonction inconnue, nom qui n'est
+    pas un mois, mois qui n'appartient pas à la période, période inexistante dans la
+    formule de l'année, `compo` sans mois de composition, formule sans note, nombre
+    trop long, moyenne qui pourrait être négative. Le bouton « Valider et activer »
+    est désactivé tant qu'il reste une erreur. Le même contrôle est refait à
+    l'enregistrement par la base de données, donc aucun écran ni import ne peut
+    enregistrer une formule invalide.
+75. **Test sur des notes fictives** : une zone propose des moyennes mensuelles
+    inventées (modifiables ; case vide = pas de note) et calcule, avec les formules
+    en cours d'écriture, la moyenne de chaque période et de l'année. Rien n'est
+    enregistré. Les notes proposées au départ : octobre 12, novembre 13,5, décembre
+    11, janvier 14, février 12,5, mars 15, avril 13, mai 12, juin 16.
+76. **Dépassement de 20** : GESCO calcule la plus petite et la plus grande valeur que
+    peut donner chaque formule quand les moyennes mensuelles vont de 0 à 20. Si une
+    formule de période ou de l'année peut dépasser 20, un avertissement est affiché
+    à l'écriture et, pour les moyennes concernées, GESCO applique **les mêmes règles que
+    la formule C** (règles 59 et 60) : rien n'est tronqué, aucune mention, décision,
+    seuil d'admission, couleur, taux de réussite ni appréciation automatique ; le rang
+    est conservé ; la classe est mise à part dans les chiffres de l'établissement. ⚠ Ces
+    bornes supposent que toutes les notes sont présentes ; une formule qui additionne
+    des `moy` de valeurs de tailles très différentes peut, quand une note manque,
+    dépasser une borne calculée.
+
+### Modèles de départ
+
+77. Pour ne pas écrire à partir de zéro, l'écran propose des modèles qui remplissent
+    les champs (modifiables ensuite). À l'ouverture, le point de départ est le modèle
+    **équivalent au calcul déjà en vigueur** pour le cycle (formule A, B ou C choisie
+    pour l'année quand les périodes ont une composition, sinon la moyenne des mois).
+    Ces modèles ne sont **pas présentés comme des règles officielles**.
+
+    | Modèle | Période (exemple : semestre 1) | Année |
+    |---|---|---|
+    | Moyenne des mois | `moy(octobre; novembre; décembre; janvier)` (un seul mois : ce mois) | `moy(S1; S2)` |
+    | Formule A | `(2 * janvier + arrondi(moy(octobre; novembre; décembre))) / 3` | `(S1 + S2) / 2` |
+    | Formule B | `(2 * janvier + octobre + novembre + décembre) / 5` (÷ 6 au semestre 2) | `(S1 + S2) / 2` |
+    | Formule C | `(2 * janvier + octobre + novembre + décembre) / 3` | `(S1 + S2) / 2` |
+
+    Quand toutes les notes sont présentes, ces textes donnent exactement les mêmes
+    résultats que les formules A, B et C intégrées (testé : 15,56 / 14,40 / 24,00 au
+    semestre 1 et 14,78 / 13,70 / 25,00 pour l'année sur les données de
+    `test/domain/moteur_formules_test.dart`). Avec une note manquante, ils diffèrent
+    (règle 72).
+
+### Années, droits, journal
+
+78. **Activation et retour** : activer ou modifier des formules demande une
+    confirmation qui rappelle que les moyennes de période et d'année, les rangs, les
+    classements et les bulletins de l'année sont recalculés (aucune note n'est
+    modifiée). « Revenir au modèle GESCO » retire les formules après confirmation.
+    Les bulletins déjà exportés en PDF ne changent pas (règle 63).
+79. **Année archivée** : les formules d'une année archivée ne peuvent plus être
+    activées, modifiées ni retirées (refus par la base de données ; l'écran est en
+    lecture seule, avec le message : « Cette année scolaire est archivée : ses formules
+    de calcul ne peuvent plus être modifiées. Rouvrez l'année (Paramètres > Années
+    scolaires) pour les changer. »). Les autres réglages du calendrier restent
+    modifiables.
+80. **Nouvelle année** : créer une année en copiant la précédente **recopie ses
+    formules** avec le calendrier (contrairement à la formule A, B ou C, qui revient
+    à A). Les deux années sont ensuite indépendantes.
+81. **Journal** : chaque modification est inscrite au journal (« Collège : formules de
+    calcul activées / modifiées / retirées (modèle GESCO) »). L'échange avec une autre
+    base de données écrit les formules du cycle dans la description de la méthode de
+    calcul.
+82. **Calendrier et formules** : changer les périodes d'un cycle (Paramètres > Périodes)
+    alors qu'il a des formules est refusé si les périodes ne correspondent plus aux
+    formules (par exemple un mois déplacé hors d'une période qui l'utilise) : le
+    message demande de corriger les formules ou de revenir au modèle GESCO.
+
+### Limites
+
+83. ⚠ **Ce qui n'existe pas** : une formule **par classe ou par matière** (la formule est
+    celle du cycle) ; des modèles **enregistrés par l'utilisateur** pour les réutiliser ;
+    des conditions (si... alors) ; des coefficients propres à la formule (les
+    coefficients des matières s'appliquent dans la moyenne du mois, règle 36) ; un
+    changement de la moyenne d'un mois. Les noms de variables inconnues sont rappelés
+    sans accent ni majuscule dans les messages d'erreur (« decembr »).
+84. **Tests (résultats attendus calculés à la main)** :
+    `test/domain/formule_test.dart` (langage : priorités, décimales, fonctions, valeurs
+    manquantes, messages d'erreur, bornes), `test/domain/formules_calcul_test.dart`
+    (variables, modèles, validation, enregistrement JSON, compatibilité avec un
+    calendrier sans formules), `test/domain/moteur_formules_test.dart` (équivalence avec
+    les formules A, B, C, formules libres, notes manquantes, incomplet, dépassement de
+    20, rangs), `test/data/calendrier_formules_depot_test.dart` (enregistrement par
+    cycle, refus des formules invalides, année archivée, recopie, journal, droits),
+    `test/app/formules_calcul_app_test.dart` (base de données → moyennes, classement,
+    statistiques, bulletins, établissement), `test/ui/formules_ui_test.dart` (écran :
+    modèles, erreurs, test, activation, retour, année archivée, lecture seule, téléphone).

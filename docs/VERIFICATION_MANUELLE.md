@@ -316,6 +316,35 @@ mois **octobre**.
 | Q13 | Paramètres → Années → **Nouvelle année** `2027-2028` en copiant `2026-2027` | La classe `10e A` et ses trois matières avec coefficients 4, 3, 2 sont reprises ; **aucun élève ni note** |
 | Q14 | Réinscrire Aminata dans `2027-2028` | Elle n'a aucune moyenne dans la nouvelle année ; dans `2026-2027` elle garde **14,78** |
 
+## R. Formules de calcul de l'administrateur (`docs/REGLES_DE_CALCUL.md`, règles 64 à 84)
+
+Les tests automatiques vérifient le langage, la validation, le moteur, la base de
+données et l'écran ; **rien de cela n'a été essayé avec un vrai clavier, une vraie
+souris ni un vrai téléphone.** Tous les chiffres ci-dessous sont calculés à la main.
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| R1 | Paramètres → onglet **Formules de calcul** | Le cycle **Primaire** est sélectionné, « Modèle GESCO » est coché, une phrase décrit le calcul des compositions et précise que ce n'est pas une règle officielle |
+| R2 | Cliquer **Mes formules** | Quatre champs : Compo 1 `décembre`, Compo 2 `mars`, Compo 3 `juin`, année `moy(C1; C2; C3)` ; la zone de test affiche **11,00 / 15,00 / 16,00** et « Année : **14,00** » |
+| R3 | Dans Compo 1, écrire `(2 *` | Un message rouge **en français** sous le champ ; « Compo 1 : pas de moyenne » dans le test ; le bouton « Valider et activer les formules » est **grisé** |
+| R4 | Dans Compo 1, écrire `juin`, puis `décembr` | Messages : « juin » n'appartient pas à cette période ; « decembr » n'est pas un mois (le bouton reste grisé) |
+| R5 | Remettre `décembre`. Dans le test, mettre décembre à 8 | Compo 1 : **8,00** ; année **13,00** (= (8 + 15 + 16) ÷ 3) |
+| R6 | Vider la case de mars dans le test | « Compo 2 : pas de moyenne » (jamais 0) ; année **12,00** (= (8 + 16) ÷ 2) |
+| R7 | Cliquer dans le champ de l'année, effacer, puis cliquer les boutons d'aide `moy(`, `C1`, `; `, `C2`, `)` | Le texte s'insère au bon endroit : `moy(C1; C2)` |
+| R8 | Écrire l'année `(C1 + C2 + 2 * C3) / 4`, **Valider et activer** | Une confirmation rappelle que les moyennes sont recalculées ; confirmer : message « Formules activées (Primaire) » ; le bouton **Revenir au modèle GESCO** apparaît |
+| R9 | Classe primaire avec Maths 12 en décembre, 16 en mars, 20 en juin → Résultats → **Année entière** | **17,00** (= (12 + 16 + 2 × 20) ÷ 4), et non 16,00 (modèle GESCO) |
+| R10 | Cycle **Collège**, **Mes formules** | Semestre 1 : `(2 * janvier + arrondi(moy(octobre; novembre; décembre))) / 3` ; année `(S1 + S2) / 2` ; test : **13,39 / 15,04 / 14,22** |
+| R11 | Cliquer le modèle **Formule C** | Bandeau orange « peut donner des moyennes supérieures à 20 » ; test : **21,50 / 28,17 / 24,84** |
+| R12 | Cliquer le modèle **Formule B**, remplacer l'année par `moy(S1; S2)`, activer. Une classe de collège, une matière, un élève : octobre 14, novembre 15,33, décembre 16, janvier 18 → Résultats → Semestre 1 | **16,27** (formule B écrite), identique à la formule B intégrée ; l'année vaut aussi 16,27 |
+| R13 | Même élève : choisir le modèle **Formule C**, activer ; Résultats → Semestre 1 puis Bulletin du semestre | **27,11**, bandeau « peuvent dépasser 20 », ni mention ni décision ; le bulletin imprime 27,11 sans « / 20 » avec une note (**à vérifier sur papier**) |
+| R14 | **Revenir au modèle GESCO** (collège), confirmer | Message « Modèle GESCO rétabli » ; Résultats → Semestre 1 : **17,04** (formule A du modèle) |
+| R15 | Remettre une formule sur le collège, puis Paramètres → Années : créer `2027-2028` **en copiant** `2026-2027`, ouvrir Formules de calcul sur la nouvelle année | Les formules du collège sont **recopiées** ; en modifier une dans la nouvelle année ne change pas l'ancienne |
+| R16 | Archiver l'ancienne année (une autre étant active), l'afficher, ouvrir Formules de calcul | Bandeau « Cette année scolaire est archivée : ses formules de calcul ne peuvent plus être modifiées… », champs et boutons grisés ; le test sur notes fictives reste utilisable ; rouvrir l'année permet de modifier |
+| R17 | Se connecter avec un compte **sans** le droit de gérer les paramètres | Bandeau « Seul un administrateur peut modifier les formules de calcul », lecture seule |
+| R18 | Paramètres → **Périodes** (collège) : déplacer un mois utilisé par une formule, enregistrer | Refus avec un message qui indique d'ouvrir « Formules de calcul » pour corriger ou revenir au modèle GESCO |
+| R19 | Sécurité → **Journal** | Lignes « Collège : formules de calcul activées / modifiées / retirées (modèle GESCO) » |
+| R20 | **Téléphone** : ouvrir l'écran, écrire une formule avec le clavier tactile | Aucun texte coupé ; l'écran défile ; les signes `;` `(` `*` sont accessibles au clavier, sinon les **boutons d'aide** les insèrent (**noter ce qui manque**) |
+
 ## Si quelque chose ne va pas
 
 Envoyez-moi : le numéro de la ligne, ce que vous attendiez, ce que vous voyez, et
