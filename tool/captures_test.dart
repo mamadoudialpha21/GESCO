@@ -363,7 +363,20 @@ void main() {
     await toucher(find.text('Accueil').first);
     await etape('09_mobile_tableau_de_bord', () async {});
     await etape('10_mobile_inscriptions', () async => toucher(find.text('Inscriptions').first));
-    await etape('16_mobile_notes', () async => toucher(find.text('Notes').first));
+    await etape('16_mobile_notes', () async {
+      await toucher(find.text('Notes').first);
+      // La classe qui a des notes (la première, CE2 A, n'en a pas encore).
+      await toucher(find.byKey(const Key('choix_classe')));
+      await toucher(find.text('10e A').last);
+      await toucher(find.byKey(const Key('periode_m10')));
+    });
+    await etape('34_mobile_resultats', () async {
+      await toucher(find.text('Résultats').first);
+      await toucher(find.byKey(const Key('choix_classe')));
+      await toucher(find.text('10e A').last);
+      await toucher(find.byKey(const Key('choix_portee')));
+      await toucher(find.text('Semestre 1').last);
+    });
 
     // Écrans supplémentaires, à la taille d'un ordinateur : fichiers Excel,
     // enseignants et formules de calcul de l'administrateur.
