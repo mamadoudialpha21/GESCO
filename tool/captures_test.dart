@@ -295,9 +295,18 @@ void main() {
         toucher(find.byKey(const Key('cycle_periodes_college'))));
 
     await toucherSiPresent(find.byKey(const Key('menu_resultats')));
+    // Une classe qui a des notes (la première, CE2 A, n'en a pas encore) : les
+    // écrans de résultats montrent alors des moyennes, des rangs et des mentions.
+    await toucherSiPresent(find.byKey(const Key('choix_classe')));
+    await toucherSiPresent(find.text('10e A').last);
+    await toucherSiPresent(find.byKey(const Key('choix_portee')));
+    await toucherSiPresent(find.text('Semestre 1').last);
     await etape('21_resultats_eleves', () async {});
-    await etape('22_resultats_classes', () async =>
-        toucher(find.byKey(const Key('vue_classes'))));
+    await etape('22_resultats_classes', () async {
+      await toucher(find.byKey(const Key('vue_classes')));
+      await toucherSiPresent(find.byKey(const Key('choix_cycle_classes')));
+      await toucherSiPresent(find.text('Collège').last);
+    });
     await etape('23_resultats_bulletins', () async =>
         toucher(find.byKey(const Key('vue_bulletins'))));
     await etape('24_bulletins_auto_resultat', () async {
@@ -321,6 +330,9 @@ void main() {
     await etape('25_tableau_de_bord_cycles', () async {});
 
     await toucher(find.byKey(const Key('menu_notes')));
+    // La classe qui a des notes d'octobre et de novembre.
+    await toucherSiPresent(find.byKey(const Key('choix_classe')));
+    await toucherSiPresent(find.text('10e A').last);
     await etape('11_notes_octobre', () async =>
         toucher(find.byKey(const Key('periode_m10'))));
     await etape('12_notes_saisie', () async {
@@ -352,6 +364,30 @@ void main() {
     await etape('09_mobile_tableau_de_bord', () async {});
     await etape('10_mobile_inscriptions', () async => toucher(find.text('Inscriptions').first));
     await etape('16_mobile_notes', () async => toucher(find.text('Notes').first));
+
+    // Écrans supplémentaires, à la taille d'un ordinateur : fichiers Excel,
+    // enseignants et formules de calcul de l'administrateur.
+    await taille(1280, 860);
+    await etape('30_fichiers_excel', () async =>
+        toucher(find.byKey(const Key('menu_excel'))));
+    await etape('31_excel_listes', () async =>
+        toucher(find.byKey(const Key('excel_vue_listes'))));
+    await etape('32_parametres_enseignants', () async {
+      await toucher(find.byKey(const Key('menu_parametres')));
+      await toucher(find.text('Enseignants').first);
+    });
+    // Écran haut : toute la page des formules tient dans l'image.
+    await taille(1280, 1700);
+    await etape('28_parametres_formules', () async =>
+        toucher(find.text('Formules de calcul').first));
+    await etape('29_formules_college_modele', () async {
+      await toucher(find.byKey(const Key('cycle_formules_college')));
+      await toucher(find.byKey(const Key('methode_formules')));
+      await toucher(find.byKey(const Key('modele_formule_a')));
+    });
+    await taille(1280, 860);
+    await etape('33_securite', () async =>
+        toucher(find.byKey(const Key('menu_securite'))));
 
     // ignore: avoid_print
     print('CAPTURES TERMINÉES : $echecs échec(s)');
