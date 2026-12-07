@@ -176,7 +176,8 @@ void main() {
       final lignes = lignesClassement(c, p);
       expect([for (final l in lignes) l.moyenne], [1800, 1000]);
       expect([for (final l in lignes) l.rang], [1, 2]);
-      expect([for (final l in lignes) l.mention], ['Très bien', 'Passable']);
+      // 18,00 atteint le palier « Excellent » (18) ; 10,00 est « Passable ».
+      expect([for (final l in lignes) l.mention], ['Excellent', 'Passable']);
 
       // Moyenne de la classe : (18,00 + 10,00) / 2 = 14,00.
       final st = c.stats(p);
@@ -189,7 +190,7 @@ void main() {
       expect(b.moyenne, 1800);
       expect(b.moyenneImprimee, '18,00 / 20');
       expect(b.rang, 1);
-      expect(b.mention, 'Très bien');
+      expect(b.mention, 'Excellent');
     });
 
     test('les formules remplacent la formule A, B ou C choisie dans les mentions', () async {

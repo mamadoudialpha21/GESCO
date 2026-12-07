@@ -258,8 +258,14 @@ void main() {
 
     test('une formule qui peut être négative est refusée', () {
       final e = formules('octobre - janvier', 'compo', 'S1').erreurs(semestres);
-      expect(e.single, contains('moyenne négative'));
-      expect(e.single, contains('-20,00'));
+      // Deux messages : le semestre 1 et, par ricochet, la formule de l'année
+      // (qui reprend S1, donc peut être négative elle aussi).
+      expect(e, hasLength(2));
+      expect(e.first, startsWith('Formule de « Semestre 1 » : '));
+      expect(e.first, contains('moyenne négative'));
+      expect(e.first, contains('-20,00'));
+      expect(e.last, startsWith('Formule de l\'année : '));
+      expect(e.last, contains('moyenne négative'));
     });
 
     test('une formule qui divise toujours par zéro est refusée', () {
